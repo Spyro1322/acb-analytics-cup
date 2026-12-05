@@ -56,6 +56,21 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `src/acb/config.py`: data path (`$ACB_DATA_DIR`, default `./data`), FPS, quality-gate threshold.
 - `src/acb/io.py`: game data, rosters, aliases, event tables, tidy tracking (parquet cache in `data/cache/`).
 - `src/acb/tracking.py`: Savitzky-Golay smoothing + velocities, `predError` quality flags.
+- `src/acb/animate.py`: `animate()` / `draw_frame()` on a FIBA court. Players, ball and clock are overlays; new layers (ghost defenders, help lines) implement `setup(ax, ctx)` and `update(frame, rows, ctx)`.
+- `scripts/animate_clip.py`: render a GIF by `--drive`, `--pick` or `--frames` into `outputs/clips/`.
+
+## Progress (update as we go)
+
+- Done (5 Dec): loader + quality gate, animator. Tested in the pinned environment (`pytest`, `ruff`).
+- Next: tracking-to-event coordinate flip, then value surface + distance→contest calibration (plan in `docs/handover.md`).
+- README: the run instructions are kept current; Method and Results are for me to write.
+
+## Data gotchas found so far
+
+- Tracking is in fixed court coordinates; event locations always put the offense attacking −x. For drives in 114243, 31 match tracking and 27 are rotated 180° (−x, −y). Flip per possession before comparing.
+- SkillCorner positions are already smooth (our filter moves them a median of 0.003 ft); smoothing is for velocity direction.
+- About 10% of player positions have `predError` > 3 ft; only 61% of live frames have all 10 under it, so flag, don't drop. About 1% of `predError` values are slightly negative (noise).
+- Use the 99.9th percentile of speed (~21.6 ft/s) for movement limits, not the max: tracking jumps reach 45–59 ft/s.
 
 ## Code conventions
 
@@ -66,6 +81,7 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Tests: `pytest` (config in `pyproject.toml`, which also puts `src/` on the path). Keep unit tests on synthetic data so they run without the download.
 - The package installs with `pip install -e .`; never hardcode the data path, use `acb.config.data_dir()`.
 - Don't commit notebook outputs (strip them before committing).
+- On my Windows machine, `.venv` is a WSL (Linux) venv. Run Python through WSL, e.g. `wsl.exe -e bash -lc "cd /mnt/c/Users/user/acb-analytics-cup && .venv/bin/python -m pytest -q"`. The Windows system Python has unpinned versions, so don't use it to verify anything. pip installs into this venv are slow (about 25 min for the full requirements).
 
 ## Key dates
 

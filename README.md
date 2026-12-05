@@ -24,8 +24,8 @@ _TBD (max 2 figures/tables in the whole README)_
 
 - [x] Tracking loader: tidy frames, merged player ids, smoothing, `predError` quality flags (`src/acb/io.py`, `src/acb/tracking.py`)
 - [x] Court animator with plug-in overlays (`src/acb/animate.py`, `scripts/animate_clip.py`)
-- [ ] Value surface and contest calibration
-- [ ] Help detector
+- [x] Value surface and contest calibration (`src/acb/value.py`)
+- [x] Help detector on drives (`src/acb/help.py`)
 - [ ] Optimiser and Defensive Positioning Gap
 - [ ] Validation, figures, `scripts/run_all.py`
 

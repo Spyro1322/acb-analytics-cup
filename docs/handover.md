@@ -53,7 +53,30 @@ Summary of the planning done in claude.ai (Nov–Dec 2026) so any new session st
 | 16 Dec | Script and record the ≤3-min video |
 | 17 Dec | Submit (a day early) |
 
+## Status at the end of 5 Dec
+
+Done and pushed (about 4 days ahead of the plan above). Details, findings and limitations live in the notebooks; decisions in `docs/decisions.md`.
+
+| Component | Code | Notebook | Key result |
+|---|---|---|---|
+| Loader, quality gate, smoothing | `acb.io`, `acb.tracking` | `01_tracking_loader` | 77,023 live frames/game with 10 players; flag `predError` > 3 ft, don't drop |
+| Coordinate flip | `acb.tracking.possession_signs`, `to_attack_frame` | `01_tracking_loader` | 2,089 of 2,092 drive/shot locations match events |
+| Animator | `acb.animate`, `scripts/animate_clip.py` | `01_tracking_loader` | plug-in overlays, GIF output |
+| Value surface + contest model | `acb.value` | `02_value_surface` | predicted 1.12 vs actual 1.10 points per shot |
+| Help detector | `acb.help` | `03_help_detector` | kick-outs go to a helper's man at 1.68× chance (95% CI 1.50–1.89) |
+
+Known weaknesses to carry forward: mid-range value over-predicted (0.97 vs 0.84); the zone + contest combination is an assumption (sensitivity needed); the help detector over-detects with 3+ helpers; 3 drives have a suspect `leftHoop`.
+
+## Next: optimiser (proposed design, awaiting Spiros's OK)
+
+1. **Moment:** 0.5 s into each drive (652 drives with full matchups); picks (screen frame + 0.5 s) second.
+2. **Objective:** expected value of the offense's best option, as a soft maximum (tunable temperature) over: the driver's rim shot from the value surface, contested by the nearest defender; and each other attacker's catch-and-shoot value at their spot, scaled down by defenders near the passing lane. Variants for sensitivity.
+3. **Constraints:** on-ball defender fixed; the other four move at most 21.6 ft/s × 0.5 s ≈ 11 ft from their real position; in bounds; at least 3 ft apart.
+4. **Search:** `scipy.optimize.dual_annealing` over 8 coordinates, random search as baseline; Objective / Constraint / Algorithm as swappable classes.
+5. **Outputs:** positioning gap = value(actual) − value(optimised); per-defender attribution by re-optimising with each defender left in place; ghost overlays on 3–4 hand-picked drives as a sanity check against coaching rules.
+
 ## Open items
 
 - Confirm the exact submission cut-off time on the submissions site / Discord.
 - Whether a GIF counts as one of the two README figures (assume yes).
+- Confirm the optimiser defaults above (especially the 0.5 s moment and starting with drives).

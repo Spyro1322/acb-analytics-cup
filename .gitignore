@@ -1,0 +1,26 @@
+# SkillCorner data must never be committed
+data/
+*.parquet
+*.jsonl
+*.json.gz
+
+# Generated outputs (README figures live in docs/figures/)
+outputs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.egg-info/
+.ruff_cache/
+.pytest_cache/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

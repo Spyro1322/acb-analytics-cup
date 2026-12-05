@@ -1,0 +1,13 @@
+# Pinned for reproducibility (tested on Python 3.11-3.13).
+# mplbasketball requires numpy<2, so numpy is pinned to 1.26.x.
+numpy==1.26.4
+pandas==3.0.6
+pyarrow==26.0.1
+matplotlib==3.11.2
+mplbasketball==1.0.1
+scikit-learn==1.9.1
+
+# dev tools
+jupyter==1.1.1
+ruff==0.17.4
+nbstripout==0.9.1

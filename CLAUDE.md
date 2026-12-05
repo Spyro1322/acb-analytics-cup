@@ -47,10 +47,15 @@ How Claude and I (Spiros) work together on this project. Claude: read this first
 data/            # SkillCorner data, gitignored, never committed
 notebooks/       # exploration
 src/acb/         # reusable package code (loading, features, models, viz)
+tests/           # pytest unit tests (synthetic data, no download needed)
 scripts/         # entry points that reproduce results and figures
-outputs/         # generated figures/tables (gitignored except README figures)
-docs/            # decisions log, notes
+outputs/         # generated figures/tables (gitignored)
+docs/            # decisions log, notes; README figures in docs/figures/
 ```
+
+- `src/acb/config.py`: data path (`$ACB_DATA_DIR`, default `./data`), FPS, quality-gate threshold.
+- `src/acb/io.py`: game data, rosters, aliases, event tables, tidy tracking (parquet cache in `data/cache/`).
+- `src/acb/tracking.py`: Savitzky-Golay smoothing + velocities, `predError` quality flags.
 
 ## Code conventions
 
@@ -58,6 +63,8 @@ docs/            # decisions log, notes
 - numpy stays below 2 because mplbasketball requires it; check any new pin against that (see `docs/decisions.md`).
 - Use type hints and short docstrings on public functions.
 - Format with `ruff format` and lint with `ruff check`.
+- Tests: `pytest` (config in `pyproject.toml`, which also puts `src/` on the path). Keep unit tests on synthetic data so they run without the download.
+- The package installs with `pip install -e .`; never hardcode the data path, use `acb.config.data_dir()`.
 - Don't commit notebook outputs (strip them before committing).
 
 ## Key dates

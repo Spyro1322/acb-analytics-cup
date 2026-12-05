@@ -11,4 +11,5 @@ scipy==1.16.3  # smoothing (savgol_filter) and optimisers; tested with numpy 1.2
 # dev tools
 jupyter==1.1.1
 ruff==0.17.4
+pytest==9.2.0
 nbstripout==0.9.1

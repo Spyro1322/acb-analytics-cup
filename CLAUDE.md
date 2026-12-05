@@ -58,11 +58,13 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `src/acb/tracking.py`: Savitzky-Golay smoothing + velocities, `predError` quality flags.
 - `src/acb/animate.py`: `animate()` / `draw_frame()` on a FIBA court. Players, ball and clock are overlays; new layers (ghost defenders, help lines) implement `setup(ax, ctx)` and `update(frame, rows, ctx)`.
 - `scripts/animate_clip.py`: render a GIF by `--drive`, `--pick` or `--frames` into `outputs/clips/`.
+- `src/acb/value.py`: FIBA zones from coordinates, league shot tables, value surface V(zone, contested) with FT points, `ContestModel`, `shot_features`. Exploration in `notebooks/02_value_surface.py`.
 
 ## Progress (update as we go)
 
 - Done (5 Dec): loader + quality gate, animator. Tested in the pinned environment (`pytest`, `ruff`).
-- Next: tracking-to-event coordinate flip, then value surface + distance→contest calibration (plan in `docs/handover.md`).
+- Done (5 Dec): tracking-to-event coordinate flip; value surface + distance→contest calibration.
+- Next: help detector on matchups + drives (plan in `docs/handover.md`).
 - README: the run instructions are kept current; Method and Results are for me to write.
 
 ## Data gotchas found so far
@@ -70,6 +72,7 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Tracking is in fixed court coordinates; event locations always put the offense attacking −x. For event-anchored work use `to_attack_frame(df, sign=possession_signs(pos)[event.possessionId])` (2,089/2,092 match across the 10 games). `assign_possessions` (frame lookup) is only for continuous spans: it gets boundary frames wrong.
 - SkillCorner positions are already smooth (our filter moves them a median of 0.003 ft); smoothing is for velocity direction.
 - About 10% of player positions have `predError` > 3 ft; only 61% of live frames have all 10 under it, so flag, don't drop. About 1% of `predError` values are slightly negative (noise).
+- Aggregate shot `attempts` exclude fouled misses (box-score convention); event `shots` include them. Convert before mixing.
 - Use the 99.9th percentile of speed (~21.6 ft/s) for movement limits, not the max: tracking jumps reach 45–59 ft/s.
 
 ## Code conventions

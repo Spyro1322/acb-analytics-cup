@@ -2,7 +2,7 @@
 # mplbasketball requires numpy<2, so numpy is pinned to 1.26.x.
 numpy==1.26.4
 pandas==3.0.6
-pyarrow==26.0.1
+pyarrow==21.0.0  # 26.x needs numpy>=2; 21.0.0 tested with numpy 1.26.4
 matplotlib==3.11.2
 mplbasketball==1.0.1
 scikit-learn==1.9.1

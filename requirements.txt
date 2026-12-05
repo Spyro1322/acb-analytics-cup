@@ -6,6 +6,7 @@ pyarrow==21.0.0  # 26.x needs numpy>=2; 21.0.0 tested with numpy 1.26.4
 matplotlib==3.11.2
 mplbasketball==1.0.1
 scikit-learn==1.9.1
+scipy==1.16.3  # smoothing (savgol_filter) and optimisers; tested with numpy 1.26.4
 
 # dev tools
 jupyter==1.1.1

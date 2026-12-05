@@ -12,7 +12,7 @@ How Claude and I (Spiros) work together on this project. Claude: read this first
   - Docs live in the data repo's `docs/`: `PRIMER.md`, `KNOWN_ISSUES.md`, `aggregates_columns.md`, `data_dictionary/*.md`. Read the relevant dictionary page before using a field.
 - **Getting the data:** `python scripts/get_data.py` (use `--no-tracking` for a quick 35 MB setup). It downloads from a **pinned commit** of the data repo. Only change the pin on purpose, and record it in `docs/decisions.md`.
 - **Goal:** make the final. That means a clear question, new ideas, and a result that others can understand, use or build on.
-- **Research question:** _TBD (update this once we decide)._
+- **Research question:** When a drive or pick creates an advantage, where should ACB defenders have been, and how many points did their positioning cost? (Project working name: "Ghost Help". Full context in `docs/handover.md`.)
 
 ## Hard rules from the competition (never break these)
 
@@ -21,7 +21,7 @@ How Claude and I (Spiros) work together on this project. Claude: read this first
 3. **It must be reproducible without proprietary software.** Python only, with pinned dependencies, and it must run in a clean environment.
 4. **The repo is public and open source** (MIT, `LICENSE.md`). Disclose any third-party code we use.
 5. **README.md is at most 1000 words, with at most 2 figures or tables in total.** It must include run instructions for a clean environment.
-6. **The video is 1 minute at most,** voiced by me.
+6. **The video is 3 minutes at most** (YouTube), presented and voiced by me. It must cover what I did, why I chose this problem, how I solved it, and end with the project's implications and open-source potential. The README must be in my own words and match the video.
 7. **Substantial new work only.** Don't reuse my thesis code or older projects wholesale.
 
 ## How we communicate
@@ -54,13 +54,15 @@ docs/            # decisions log, notes
 
 ## Code conventions
 
-- Python 3.11+. Use pandas/polars, numpy, scikit-learn and matplotlib (with mplbasketball for courts).
+- Python 3.11+. Use pandas/polars, numpy, scipy (smoothing, optimisation), scikit-learn and matplotlib (with mplbasketball for courts).
+- numpy stays below 2 because mplbasketball requires it; check any new pin against that (see `docs/decisions.md`).
 - Use type hints and short docstrings on public functions.
 - Format with `ruff format` and lint with `ruff check`.
 - Don't commit notebook outputs (strip them before committing).
 
 ## Key dates
 
-- Submission deadline: _TBD (fill in from the competition page)._
+- Submission deadline: 18 December 2026 (official Analytics Cup 2.0 page; exact time and timezone not stated, so aim for 17 December). Submit at submissions.analytics-cup.org.
+- Region: Europe (final in Paris, 17 February 2027), registered, solo entry. Attendance in person is required.
 - Finalists announced: 8 January 2027.
 - Final event: 17 or 24 February 2027.

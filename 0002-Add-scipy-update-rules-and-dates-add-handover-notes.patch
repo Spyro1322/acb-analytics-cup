@@ -1,0 +1,155 @@
+From 97d5679bbfc9bca8f462069f177762602b7cb134 Mon Sep 17 00:00:00 2001
+From: Spiros <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 12:46:07 +0200
+Subject: [PATCH 2/2] Add scipy, update rules and dates, add handover notes
+
+- Add scipy 1.16.3 for smoothing and optimisers (works with numpy<2)
+- CLAUDE.md: research question, 3-minute video rule, 18 Dec deadline
+- docs/decisions.md: log decisions so far
+- docs/handover.md: planning context from claude.ai sessions
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011z1KvTGtzuL2NP5XucCZ9t
+---
+ CLAUDE.md         | 10 ++++----
+ docs/decisions.md |  8 +++++++
+ docs/handover.md  | 59 +++++++++++++++++++++++++++++++++++++++++++++++
+ requirements.txt  |  1 +
+ 4 files changed, 74 insertions(+), 4 deletions(-)
+ create mode 100644 docs/handover.md
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index cabbdea..8c6b3b9 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -12,7 +12,7 @@ How Claude and I (Spiros) work together on this project. Claude: read this first
+   - Docs live in the data repo's `docs/`: `PRIMER.md`, `KNOWN_ISSUES.md`, `aggregates_columns.md`, `data_dictionary/*.md`. Read the relevant dictionary page before using a field.
+ - **Getting the data:** `python scripts/get_data.py` (use `--no-tracking` for a quick 35 MB setup). It downloads from a **pinned commit** of the data repo. Only change the pin on purpose, and record it in `docs/decisions.md`.
+ - **Goal:** make the final. That means a clear question, new ideas, and a result that others can understand, use or build on.
+-- **Research question:** _TBD (update this once we decide)._
++- **Research question:** When a drive or pick creates an advantage, where should ACB defenders have been, and how many points did their positioning cost? (Project working name: "Ghost Help". Full context in `docs/handover.md`.)
+ 
+ ## Hard rules from the competition (never break these)
+ 
+@@ -21,7 +21,7 @@ How Claude and I (Spiros) work together on this project. Claude: read this first
+ 3. **It must be reproducible without proprietary software.** Python only, with pinned dependencies, and it must run in a clean environment.
+ 4. **The repo is public and open source** (MIT, `LICENSE.md`). Disclose any third-party code we use.
+ 5. **README.md is at most 1000 words, with at most 2 figures or tables in total.** It must include run instructions for a clean environment.
+-6. **The video is 1 minute at most,** voiced by me.
++6. **The video is 3 minutes at most** (YouTube), presented and voiced by me. It must cover what I did, why I chose this problem, how I solved it, and end with the project's implications and open-source potential. The README must be in my own words and match the video.
+ 7. **Substantial new work only.** Don't reuse my thesis code or older projects wholesale.
+ 
+ ## How we communicate
+@@ -54,13 +54,15 @@ docs/            # decisions log, notes
+ 
+ ## Code conventions
+ 
+-- Python 3.11+. Use pandas/polars, numpy, scikit-learn and matplotlib (with mplbasketball for courts).
++- Python 3.11+. Use pandas/polars, numpy, scipy (smoothing, optimisation), scikit-learn and matplotlib (with mplbasketball for courts).
++- numpy stays below 2 because mplbasketball requires it; check any new pin against that (see `docs/decisions.md`).
+ - Use type hints and short docstrings on public functions.
+ - Format with `ruff format` and lint with `ruff check`.
+ - Don't commit notebook outputs (strip them before committing).
+ 
+ ## Key dates
+ 
+-- Submission deadline: _TBD (fill in from the competition page)._
++- Submission deadline: 18 December 2026 (official Analytics Cup 2.0 page; exact time and timezone not stated, so aim for 17 December). Submit at submissions.analytics-cup.org.
++- Region: Europe (final in Paris, 17 February 2027), registered, solo entry. Attendance in person is required.
+ - Finalists announced: 8 January 2027.
+ - Final event: 17 or 24 February 2027.
+\ No newline at end of file
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 9c0cc7c..5ba771e 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -1 +1,9 @@
+ # Decisions log
++
++| Date | Decision | Why |
++|---|---|---|
++| 2026-11-25 | Enter Europe region (Paris final), solo. | Registered; Paris is reachable in person, which the rules require. |
++| 2026-11-25 | Project direction: "Ghost Help", counterfactual optimisation of defensive positions at drive/pick moments, with a rule-based help detector and an animator as components. | Optimisation framing won Analytics Cup 1.0; nobody has done it for basketball; needs no training data, so 10 tracking games are enough. Shot-quality, coverage-space and EPV ideas are already crowded (see `docs/handover.md`). |
++| 2026-12-05 | Pin `pyarrow==21.0.0` (was 26.0.1). | pyarrow 26 requires numpy>=2, but mplbasketball requires numpy<2, so `import pyarrow` failed after a clean install. 21.0.0 tested with numpy 1.26.4. |
++| 2026-12-05 | Add `scipy==1.16.3`. | Savitzky-Golay smoothing for tracking and tested optimisers (`dual_annealing`) instead of hand-rolled ones. Tested with numpy 1.26.4. |
++| 2026-12-05 | Video limit is 3 minutes, not 1; deadline 18 Dec 2026. | Updated official rules. CLAUDE.md updated to match. |
+diff --git a/docs/handover.md b/docs/handover.md
+new file mode 100644
+index 0000000..d45d7c8
+--- /dev/null
++++ b/docs/handover.md
+@@ -0,0 +1,59 @@
++# Handover: project context so far
++
++Summary of the planning done in claude.ai (Nov–Dec 2026) so any new session starts with the full picture. Decisions are also in `docs/decisions.md`.
++
++## The idea: Ghost Help
++
++**Question:** when a drive or pick creates an advantage, where should the defenders have been, and how many points did their positioning cost?
++
++1. **Value surface** V(zone, contest): expected points per shot by court zone and contest level. Aggregates give zone and contest *separately* (no cross), so build V from zone points-per-shot plus a contest adjustment, or fit on the 1,459 event shots (`distance`, `closestDefDist`, `contestLevel`, `shotQuality`).
++2. **Objective** for a frame: expected value of the offense's best option (soft-max over the 5 attackers of V, weighted by a simple pass-reachability term), plus a rim-protection term.
++3. **Constraints:** each defender moves at most (observed max smoothed speed × reaction window, ~0.4–0.6 s); on-ball defender fixed; no overlaps.
++4. **Optimise** with simulated annealing (`scipy.optimize.dual_annealing`), plus one baseline (random search or CMA-ES style).
++5. **Defensive Positioning Gap** = objective(actual) − objective(optimal); per-defender attribution by leave-one-out re-optimisation.
++6. **Validation:** does the gap predict actual chance points / shot quality across the 10 games (game-clustered bootstrap)? Do optimal moves match coaching heuristics (tag the roller, sink from strong-side corner)? Show sensitivity to 2–3 objective variants.
++
++**Components:**
++- **Loader:** tidy tracking frames, alias merge, Savitzky-Golay smoothing, quality gate on `predError` > ~3 ft.
++- **Help detector** (from the matchup idea): rule-based "defender leaves assignment to help" on top of SkillCorner `matchups`.
++- **Animator:** `animate(game_id, start_frame, end_frame, overlays=[...])` with plug-in overlays (ghost defenders, help lines). Generate clips from code; don't commit large videos.
++
++**Package angle:** Objective / Constraint / Algorithm classes, mirroring the DataballPy module from Amar Shah's Cup 1.0 winner, so the winner's grant could become a package or a PR. Present the objective as a swappable modelling choice, not ground truth.
++
++## Why this idea (competitive landscape, Nov 2026)
++
++- Cup 1.0 (football) winner: Amar Shah, simulated annealing for positional optimisation, needing no training data, later a DataballPy module. Two of four research finalists used optimisation / counterfactual framing.
++- Already done publicly on this ACB data, so avoid as a headline: shot quality / xFG (and several repos show 10 games can't resolve small effects), space conceded per pick coverage ("Price of a Coverage"), EPV / action value, shot-vs-pass decision value, closeout speed and outcome, physical load, rebounding, dashboards.
++- Not found: counterfactual defensive positioning in basketball; probabilistic help-state models validated against SkillCorner matchups.
++
++## Data facts (checked against the data repo)
++
++- 10 games: chances 2,055 · shots 1,459 · picks 1,520 · drives 660 · closeouts 601 · matchups 14,416 rows.
++- Tracking (game 114243): ~52% of frames live; every live frame has 10 players + ball; 82.6% positions detected; `predError` mean 1.56 ft, p90 3.06 ft, 10.3% > 3 ft. Per-player `speed` (ft/s) is provided.
++- Every drive start and pick frame has full 10-player tracking.
++- `matchups` gives hard defender→attacker intervals covering ~99% of frontcourt frames, median 4.2 s; assignments change in 56% of chances. No probabilities, no help states.
++- Validation signal: picks labelled `switch` show a new defender on the handler 2 s later 69% of the time vs 3% for non-switch picks.
++- `contestLevel` is not a clean function of `closestDefDist` (light median 4.1 ft vs average 4.5 ft), so model contest probabilistically.
++- No labelled help defender on drives: derive it from tracking + matchups.
++- Pick coverages: bhrDefType over 1004, under 280, switch 218, ice 14, blitz 4. Avoid anything needing ice/blitz samples.
++- Coordinates in feet, origin at centre court; offensive hoop at negative x for the event's offense. Events' `frame` = tracking `frameIdx`.
++- Gotchas: compute team scores from `shots` + `free_throws`; `passes.toReceiverId` is the intercepting defender; `closeouts.touchWallClock` is a string; merge `player_id_aliases.csv`.
++
++## Build plan (13 days from 5 Dec)
++
++| Days | Work |
++|---|---|
++| 5–6 Dec | Loader + quality gate; basic animator tested on game 114243 |
++| 7–8 Dec | Value surface + distance→contest calibration; unit tests |
++| 9–10 Dec | Help detector on matchups + drives |
++| 10–12 Dec | Objective / Constraint / Algorithm classes; optimiser; sanity checks on hand-picked possessions |
++| 12–13 Dec | Batch run over all drive/pick frames; gap per defender/team; validation; objective sensitivity |
++| 14 Dec | Ghost overlays, 3–4 clips, the 2 README figures (annotated ghost frame + leaderboard or validation plot) |
++| 15 Dec | Clean-environment run, `scripts/run_all.py`, README draft (my words, ≤1000 words) |
++| 16 Dec | Script and record the ≤3-min video |
++| 17 Dec | Submit (a day early) |
++
++## Open items
++
++- Confirm the exact submission cut-off time on the submissions site / Discord.
++- Whether a GIF counts as one of the two README figures (assume yes).
+diff --git a/requirements.txt b/requirements.txt
+index 7f7d935..7f6c70b 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -6,6 +6,7 @@ pyarrow==21.0.0  # 26.x needs numpy>=2; 21.0.0 tested with numpy 1.26.4
+ matplotlib==3.11.2
+ mplbasketball==1.0.1
+ scikit-learn==1.9.1
++scipy==1.16.3  # smoothing (savgol_filter) and optimisers; tested with numpy 1.26.4
+ 
+ # dev tools
+ jupyter==1.1.1
+-- 
+2.43.0
+

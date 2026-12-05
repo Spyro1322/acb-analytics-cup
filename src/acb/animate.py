@@ -16,10 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-import matplotlib
-
-matplotlib.use("Agg")  # headless by default; notebooks can still show the returned figure
-
+# No backend is forced here: matplotlib falls back to Agg without a display, and
+# forcing Agg would stop notebooks from showing figures inline.
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd

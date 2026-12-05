@@ -58,7 +58,7 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `src/acb/tracking.py`: Savitzky-Golay smoothing + velocities, `predError` quality flags.
 - `src/acb/animate.py`: `animate()` / `draw_frame()` on a FIBA court. Players, ball and clock are overlays; new layers (ghost defenders, help lines) implement `setup(ax, ctx)` and `update(frame, rows, ctx)`.
 - `scripts/animate_clip.py`: render a GIF by `--drive`, `--pick` or `--frames` into `outputs/clips/`.
-- `src/acb/value.py`: FIBA zones from coordinates, league shot tables, value surface V(zone, contested) with FT points, `ContestModel`, `shot_features`. Exploration in `notebooks/02_value_surface.py`.
+- `src/acb/value.py`: FIBA zones from coordinates, league shot tables, value surface V(zone, contested) with FT points, `ContestModel`, `shot_features`. Exploration in `notebooks/02_value_surface.ipynb`.
 
 ## Progress (update as we go)
 
@@ -83,7 +83,7 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Format with `ruff format` and lint with `ruff check`.
 - Tests: `pytest` (config in `pyproject.toml`, which also puts `src/` on the path). Keep unit tests on synthetic data so they run without the download.
 - The package installs with `pip install -e .`; never hardcode the data path, use `acb.config.data_dir()`.
-- Don't commit notebook outputs (strip them before committing).
+- Notebooks are `.ipynb` (`01_tracking_loader`, `02_value_surface`, ...), one per component. Each records its findings, fixes, limitations and open questions in markdown next to the code. Don't commit notebook outputs (strip them before committing).
 - On my Windows machine, `.venv` is a WSL (Linux) venv. Run Python through WSL, e.g. `wsl.exe -e bash -lc "cd /mnt/c/Users/user/acb-analytics-cup && .venv/bin/python -m pytest -q"`. The Windows system Python has unpinned versions, so don't use it to verify anything. pip installs into this venv are slow (about 25 min for the full requirements).
 
 ## Key dates

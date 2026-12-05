@@ -67,7 +67,7 @@ docs/            # decisions log, notes; README figures in docs/figures/
 
 ## Data gotchas found so far
 
-- Tracking is in fixed court coordinates; event locations always put the offense attacking −x. For drives in 114243, 31 match tracking and 27 are rotated 180° (−x, −y). Flip per possession before comparing.
+- Tracking is in fixed court coordinates; event locations always put the offense attacking −x. For event-anchored work use `to_attack_frame(df, sign=possession_signs(pos)[event.possessionId])` (2,089/2,092 match across the 10 games). `assign_possessions` (frame lookup) is only for continuous spans: it gets boundary frames wrong.
 - SkillCorner positions are already smooth (our filter moves them a median of 0.003 ft); smoothing is for velocity direction.
 - About 10% of player positions have `predError` > 3 ft; only 61% of live frames have all 10 under it, so flag, don't drop. About 1% of `predError` values are slightly negative (noise).
 - Use the 99.9th percentile of speed (~21.6 ft/s) for movement limits, not the max: tracking jumps reach 45–59 ft/s.

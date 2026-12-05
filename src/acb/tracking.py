@@ -1,4 +1,4 @@
-"""Tracking post-processing: Savitzky-Golay smoothing and the quality gate."""
+"""Tracking post-processing: smoothing, quality gate, possession context, attack frame."""
 
 from __future__ import annotations
 
@@ -100,3 +100,81 @@ def frame_quality(df: pd.DataFrame, max_pred_error: float = MAX_PRED_ERROR_FT) -
             "n_detected": g["detected"].sum().astype(int),
         }
     )
+
+
+#: Coordinate columns rotated by :func:`to_attack_frame` (those present are used).
+_XY_COLUMNS = (("x", "y"), ("x_s", "y_s"), ("vx", "vy"))
+
+
+def assign_possessions(df: pd.DataFrame, possessions: pd.DataFrame) -> pd.DataFrame:
+    """Tag every tracking row with its possession.
+
+    Adds ``possession_id``, ``off_team_id``, ``offense`` (row is an offensive
+    player; ``<NA>`` for the ball and outside possessions) and ``att_sign``.
+    ``att_sign`` is +1 when the offense attacks the hoop at negative x in
+    tracking coordinates (``possessions.leftHoop``) and -1 otherwise; multiply
+    x and y by it to get event coordinates (see :func:`to_attack_frame`).
+    Frames outside every possession get ``<NA>``. If two possessions share a
+    boundary frame, the later one wins.
+
+    This frame-based lookup is for continuous spans. For anything anchored on an
+    event, take the sign from the event's own ``possessionId`` instead
+    (:func:`possession_signs`): across the 10 games, 12 of 2,068 shot/drive
+    frames sit on a boundary where the lookup picks the neighbouring possession,
+    and 24 fall between possessions.
+    """
+    pos = (
+        possessions[["id", "startFrame", "endFrame", "offTeamId", "leftHoop"]]
+        .sort_values("startFrame")
+        .rename(columns={"id": "possession_id", "offTeamId": "off_team_id"})
+    )
+    frames = pd.DataFrame({"frame": np.sort(df["frame"].unique())})
+    m = pd.merge_asof(frames, pos, left_on="frame", right_on="startFrame", direction="backward")
+    inside = m["frame"].le(m["endFrame"])  # False also where no possession started yet
+    sign = m["leftHoop"].astype("boolean").map({True: 1, False: -1})
+    m = pd.DataFrame(
+        {
+            "frame": m["frame"],
+            "possession_id": m["possession_id"].where(inside),
+            "off_team_id": m["off_team_id"].where(inside).astype("Int64"),
+            "att_sign": sign.where(inside).astype("Int64"),
+        }
+    )
+
+    out = df.merge(m, on="frame", how="left")
+    offense = (out["team_id"] == out["off_team_id"]).astype("boolean")
+    offense[out["team"].eq("ball") | out["off_team_id"].isna()] = pd.NA
+    out["offense"] = offense
+    return out
+
+
+def possession_signs(possessions: pd.DataFrame) -> pd.Series:
+    """Attack sign per possession id: +1 if the offense attacks negative x in tracking."""
+    return pd.Series(
+        np.where(possessions["leftHoop"].astype(bool), 1, -1),
+        index=possessions["id"],
+        name="att_sign",
+    )
+
+
+def to_attack_frame(df: pd.DataFrame, sign: int | None = None) -> pd.DataFrame:
+    """Rotate coordinates so the offense attacks negative x, as in event locations.
+
+    Uses ``sign`` (+1 or -1) for every row when given, e.g.
+    ``possession_signs(possessions)[event.possessionId]`` for an event-anchored
+    clip; otherwise the per-row ``att_sign`` from :func:`assign_possessions`.
+    Rotates (180 degrees) ``x, y`` and, when present, ``x_s, y_s`` and
+    ``vx, vy``. Rows without a sign get NaN coordinates.
+    """
+    if sign is not None and sign not in (1, -1):
+        raise ValueError("sign must be +1 or -1")
+    out = df.copy()
+    if sign is None:
+        factor = out["att_sign"].astype("float64").to_numpy()
+    else:
+        factor = float(sign)
+    for cx, cy in _XY_COLUMNS:
+        if cx in out:
+            out[cx] = out[cx].to_numpy() * factor
+            out[cy] = out[cy].to_numpy() * factor
+    return out

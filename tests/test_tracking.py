@@ -5,7 +5,14 @@ import pandas as pd
 import pytest
 
 from acb.config import FPS
-from acb.tracking import flag_quality, frame_quality, smooth
+from acb.tracking import (
+    assign_possessions,
+    flag_quality,
+    frame_quality,
+    possession_signs,
+    smooth,
+    to_attack_frame,
+)
 
 
 def _track(frames, x, y, player_id=1, team="home", pred_error=1.0):
@@ -90,3 +97,60 @@ def test_quality_gate():
     assert fq.loc[0, "n_players"] == 2 and fq.loc[0, "n_unreliable"] == 0
     assert fq.loc[1, "n_unreliable"] == 1
     assert fq.loc[1, "max_pred_error"] == 3.5
+
+
+def _two_possessions():
+    # Frames 0-9: home (team 1) attacks the left hoop; 10-19: away (team 2), right hoop.
+    # Frames 20-24 are outside any possession.
+    rows = []
+    for f in range(25):
+        rows.append({"frame": f, "team": "home", "team_id": 1, "x": 10.0, "y": 5.0})
+        rows.append({"frame": f, "team": "away", "team_id": 2, "x": -20.0, "y": -3.0})
+        rows.append({"frame": f, "team": "ball", "team_id": None, "x": 1.0, "y": 1.0})
+    df = pd.DataFrame(rows)
+    df["team_id"] = df["team_id"].astype("Int64")
+    pos = pd.DataFrame(
+        {
+            "id": ["p0", "p1"],
+            "startFrame": [0, 10],
+            "endFrame": [9, 19],
+            "offTeamId": [1, 2],
+            "leftHoop": [True, False],
+        }
+    )
+    return df, pos
+
+
+def test_assign_possessions():
+    df, pos = _two_possessions()
+    out = assign_possessions(df, pos)
+    f5, f15, f22 = (out[out["frame"] == f] for f in (5, 15, 22))
+    assert set(f5["possession_id"]) == {"p0"} and set(f15["possession_id"]) == {"p1"}
+    assert f22["possession_id"].isna().all() and f22["att_sign"].isna().all()
+    for frame_rows, attacking in ((f5, "home"), (f15, "away")):
+        off = frame_rows.set_index("team")["offense"]
+        assert bool(off[attacking])
+        assert not bool(off[{"home": "away", "away": "home"}[attacking]])
+        assert pd.isna(off["ball"])
+    assert set(f5["att_sign"]) == {1} and set(f15["att_sign"]) == {-1}
+
+
+def test_to_attack_frame_rotates_180():
+    df, pos = _two_possessions()
+    df["vx"], df["vy"] = 2.0, -1.0
+    out = to_attack_frame(assign_possessions(df, pos))
+    home = out[out["team"] == "home"].set_index("frame")
+    assert (home.loc[5, "x"], home.loc[5, "y"]) == (10.0, 5.0)  # left hoop: unchanged
+    assert (home.loc[15, "x"], home.loc[15, "y"]) == (-10.0, -5.0)  # right hoop: rotated
+    assert (home.loc[15, "vx"], home.loc[15, "vy"]) == (-2.0, 1.0)
+    assert np.isnan(home.loc[22, "x"])
+
+
+def test_explicit_sign_and_possession_signs():
+    df, pos = _two_possessions()
+    signs = possession_signs(pos)
+    assert signs.to_dict() == {"p0": 1, "p1": -1}
+    out = to_attack_frame(df, sign=signs["p1"])  # no assign_possessions needed
+    assert (out["x"] == -df["x"]).all() and (out["y"] == -df["y"]).all()
+    with pytest.raises(ValueError):
+        to_attack_frame(df, sign=2)

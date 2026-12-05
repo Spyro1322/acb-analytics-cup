@@ -60,7 +60,9 @@ def local_path(repo_path: str) -> Path:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--no-tracking", action="store_true", help="skip the large XY tracking files")
     ap.add_argument("--games", nargs="*", type=int, help="only these game ids (default: all 10)")
     ap.add_argument("--force", action="store_true", help="re-download files that already exist")
@@ -81,9 +83,17 @@ def main() -> int:
     for g in games:
         base = f"data/matches/{g}/{g}"
         download(f"{RAW}/{base}_game_data.json", local_path(f"{base}_game_data.json"), args.force)
-        download(f"{RAW}/{base}_dynamic_events.json", local_path(f"{base}_dynamic_events.json"), args.force)
+        download(
+            f"{RAW}/{base}_dynamic_events.json",
+            local_path(f"{base}_dynamic_events.json"),
+            args.force,
+        )
         if not args.no_tracking:
-            download(f"{LFS}/{base}_tracking_data.jsonl.gz", local_path(f"{base}_tracking_data.jsonl.gz"), args.force)
+            download(
+                f"{LFS}/{base}_tracking_data.jsonl.gz",
+                local_path(f"{base}_tracking_data.jsonl.gz"),
+                args.force,
+            )
 
     print("Done.")
     return 0

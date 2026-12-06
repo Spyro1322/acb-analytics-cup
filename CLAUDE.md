@@ -70,8 +70,9 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Done (5 Dec): tracking-to-event coordinate flip; value surface + distance→contest calibration.
 - Done (5 Dec): help detector on drives, validated (lift 1.68 on kick-out receivers).
 - Done (6 Dec): optimiser (objective, constraints, annealing + random baseline, leave-one-out attribution, batch script), calibrated closing model, notebook 04, tests.
-- Open (6 Dec): the drive-lane stop parameter drives the gap size but is barely identified by the data (see `docs/decisions.md`). Needs my decision before the full batch run.
-- Next: full batch run over 659 drives with attribution (about 40 min on 8 workers), sensitivity variants, then sanity clips of ghost positions.
+- Done (6 Dec): drive-lane stop recalibrated on chance points (0.45, σ 4.8 ft; one-SE rule, see `docs/decisions.md`).
+- Running (6 Dec): full batch over 659 drives with attribution → `outputs/ghost/default/`.
+- Next: sensitivity variants (`drive_stop=0`, wide σ), validation with cross-fitted parameters (chance points now choose two parameters), sanity clips of ghost positions.
 - README: the run instructions are kept current; Method and Results are for me to write.
 
 ## Data gotchas found so far

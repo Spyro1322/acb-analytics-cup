@@ -5,9 +5,13 @@
   (``close_floor_*``, ``close_tau_*`` in :class:`acb.optimise.BestOptionObjective`).
 * :func:`drive_lane_samples` / :func:`fit_lane_stop`: whether help near the
   driver->rim lane at the drive moment lowers the chance of a rim attempt
-  (``drive_stop``, ``drive_sigma``).
+  (``drive_stop``, ``drive_sigma``), first fit on rim attempts.
+* :func:`chance_points` / :func:`points_grid` / :func:`one_se_choice`: the
+  default ``drive_stop`` / ``drive_sigma``, chosen by how well the objective at
+  the real positions predicts the chance's points (leave one game out), taking
+  the most local setting within one SE of the best.
 
-Both fits minimise a simple loss with Nelder-Mead; :func:`logo` refits leaving
+The first two fits minimise a simple loss with Nelder-Mead; :func:`logo` refits leaving
 one game out, to check stability and out-of-sample fit.
 """
 
@@ -143,3 +147,84 @@ def logo(
         params.append(p)
         total += score(p, groups == g)
     return params, total
+
+
+def chance_points(game_id: int) -> pd.Series:
+    """Points scored in each chance (made field goals + made free throws), by chance id.
+
+    Matches ``chances.ptsScored`` on all 2,055 chances of the 10 games.
+    """
+    from acb.io import load_events
+
+    shots = load_events(game_id, "shots")
+    fts = load_events(game_id, "free_throws")
+    chances = load_events(game_id, "chances")
+    fg = (
+        (shots["outcome"].astype(bool) * np.where(shots["three"], 3, 2))
+        .groupby(shots["chanceId"])
+        .sum()
+    )
+    ft = fts["outcome"].astype(bool).astype(int).groupby(fts["chanceId"]).sum()
+    return fg.add(ft, fill_value=0).reindex(chances["id"]).fillna(0).rename("points")
+
+
+def logo_linear_errors(v: np.ndarray, y: np.ndarray, groups: np.ndarray) -> np.ndarray:
+    """Held-out squared errors of ``y ~ a + b v``, refitted leaving one group out."""
+    err = np.empty(len(y))
+    for g in np.unique(groups):
+        tr, te = groups != g, groups == g
+        b, a = np.polyfit(v[tr], y[tr], 1)
+        err[te] = (y[te] - (a + b * v[te])) ** 2
+    return err
+
+
+def points_grid(
+    scenes: list[Scene],
+    objective,
+    points: np.ndarray,
+    grid: dict[str, list[float]],
+) -> pd.DataFrame:
+    """Score objective parameters by how well value(actual) predicts chance points.
+
+    For every combination in ``grid`` (parameter name -> values), evaluate the
+    objective at the real positions of each scene and fit ``points ~ a + b
+    value`` leaving one game out. Returns one row per combination with the
+    held-out ``mse``, ``diff`` (vs the best combination) and ``se`` of that
+    difference, clustered by game.
+    """
+    from dataclasses import replace
+    from itertools import product
+
+    games = np.array([s.meta["game_id"] for s in scenes])
+    keys = list(grid)
+    errors = {}
+    for combo in product(*grid.values()):
+        obj = replace(objective, **dict(zip(keys, combo)))
+        v = np.array([obj.bind(s)(s.defenders) for s in scenes])
+        errors[combo] = logo_linear_errors(v, points, games)
+    best = min(errors, key=lambda k: errors[k].mean())
+    ug = np.unique(games)
+    rows = []
+    for combo, e in errors.items():
+        d = e - errors[best]
+        per_game = np.array([d[games == g].sum() for g in ug])
+        rows.append(
+            {
+                **dict(zip(keys, combo)),
+                "mse": e.mean(),
+                "diff": d.mean(),
+                "se": per_game.std(ddof=1) * np.sqrt(len(ug)) / len(points),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def one_se_choice(table: pd.DataFrame, order: list[str]) -> pd.Series:
+    """Most conservative row within one SE of the best (one-standard-error rule).
+
+    The tolerance is the median SE of the differences; rows are ranked by the
+    columns in ``order`` (ascending) and the first within tolerance is returned.
+    """
+    tol = table.loc[table["se"] > 0, "se"].median()
+    ok = table[table["diff"] <= tol]
+    return ok.sort_values(order).iloc[0]

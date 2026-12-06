@@ -114,10 +114,13 @@ class BestOptionObjective:
 
     Lanes: each help defender (not the on-ball defender) at distance ``l`` from
     a lane stops it with probability ``stop * exp(-l^2 / 2 sigma^2)``,
-    independently. Drive lane, fitted by maximum likelihood on the 659 drives
-    (rim attempt or not): ``stop`` 0.22 (90% bootstrap CI 0.11-0.43), ``sigma``
-    4.8 ft; weak evidence (leave-one-game-out NLL 434.8 vs 435.7 for the base
-    rate; see ``notebooks/04_optimiser.ipynb``), so a sensitivity variant.
+    independently. Drive lane: ``stop`` 0.45, ``sigma`` 4.8 ft, chosen by how
+    well the objective at the real positions predicts the chance's points
+    (leave-one-game-out MSE over 659 drives; the most local setting within one
+    SE of the best, :func:`acb.calibrate.one_se_choice`). Without the term the
+    objective predicts points no better than the mean (MSE 1.224 vs 1.215).
+    Wider settings (sigma up to 14 ft) fit equally well, so the data says help
+    matters more firmly than where exactly it stands; a sensitivity variant.
     Pass lane: not calibrated (incomplete passes have no ``receiverLoc``);
     passes are about 98.5% complete, so the default is small (0.1, 2 ft).
 
@@ -141,7 +144,7 @@ class BestOptionObjective:
     pass_release_s: float = 0.3
     pass_speed: float = 40.0  # ft/s
     catch_shoot_s: float = 0.4
-    drive_stop: float = 0.22  # P(stop) for a helper standing on the drive lane
+    drive_stop: float = 0.45  # P(stop) for a helper standing on the drive lane
     drive_sigma: float = 4.8  # ft
     lane_sigma: float = 2.0  # ft, width of a defender's reach across a passing lane
     lane_max_deflect: float = 0.1  # P(stop) for a defender standing on the pass lane

@@ -79,4 +79,4 @@ Known weaknesses to carry forward: mid-range value over-predicted (0.97 vs 0.84)
 
 - Confirm the exact submission cut-off time on the submissions site / Discord.
 - Whether a GIF counts as one of the two README figures (assume yes).
-- Drive-lane stop parameter: keep as a stated prior (0.22), switch to the `max` form, or recalibrate on chance points (see `docs/decisions.md`, 6 Dec).
+- Drive-lane stop: recalibrated on chance points (0.45, σ 4.8 ft). Validate the gap with cross-fitted parameters so it isn't circular.

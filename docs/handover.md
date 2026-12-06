@@ -4,7 +4,7 @@ Summary of the planning done in claude.ai (Nov–Dec 2026) so any new session st
 
 ## The idea: Ghost Help
 
-**Question:** when a drive or pick creates an advantage, where should the defenders have been, and how many points did their positioning cost?
+**Question:** when a drive or pick creates an advantage, where should the defenders have been, and how many points does a shot-value model say their positioning cost? (Reframed 6 Dec: the points gap is model-implied, not outcome-validated; drives are the headline, picks an extension. See `docs/decisions.md`.)
 
 1. **Value surface** V(zone, contest): expected points per shot by court zone and contest level. Aggregates give zone and contest *separately* (no cross), so build V from zone points-per-shot plus a contest adjustment, or fit on the 1,459 event shots (`distance`, `closestDefDist`, `contestLevel`, `shotQuality`).
 2. **Objective** for a frame: expected value of the offense's best option (soft-max over the 5 attackers of V, weighted by a simple pass-reachability term), plus a rim-protection term.

@@ -12,7 +12,7 @@ How Claude and I (Spiros) work together on this project. Claude: read this first
   - Docs live in the data repo's `docs/`: `PRIMER.md`, `KNOWN_ISSUES.md`, `aggregates_columns.md`, `data_dictionary/*.md`. Read the relevant dictionary page before using a field.
 - **Getting the data:** `python scripts/get_data.py` (use `--no-tracking` for a quick 35 MB setup). It downloads from a **pinned commit** of the data repo. Only change the pin on purpose, and record it in `docs/decisions.md`.
 - **Goal:** make the final. That means a clear question, new ideas, and a result that others can understand, use or build on.
-- **Research question:** When a drive or pick creates an advantage, where should ACB defenders have been, and how many points did their positioning cost? (Project working name: "Ghost Help". Full context in `docs/handover.md`.)
+- **Research question:** When a drive or pick creates an advantage, where should ACB defenders have been, and how many points does a shot-value model say their positioning cost? Drives are the headline, picks an extension; the points gap is a model-based counterfactual, not an outcome-validated cost (see `docs/decisions.md`, 6 Dec). (Project working name: "Ghost Help". Full context in `docs/handover.md`.)
 
 ## Hard rules from the competition (never break these)
 
@@ -62,7 +62,8 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `src/acb/help.py`: rule-based help detector on drives (`HelpRule`, `drive_help`, `game_help`) on top of `matchups`. Exploration and validation in `notebooks/03_help_detector.ipynb`.
 - `src/acb/optimise.py`: ghost defenders. `Scene` (frozen moment), `BestOptionObjective`, `MovementConstraint`, `DualAnnealing` / `RandomSearch`, `optimise()` (gap), `attribute()` (leave-one-out shares), `drive_scene` / `game_drive_scenes`.
 - `src/acb/calibrate.py`: fits behind the objective's parameters (closing model, drive-lane stop). Exploration in `notebooks/04_optimiser.ipynb`.
-- `scripts/run_optimiser.py`: all drives → `outputs/ghost/<tag>/{drives,defenders}.parquet`; `--attribute`, `--jobs N`, `--set key=value` for sensitivity variants.
+- `scripts/run_optimiser.py`: drives and/or picks (`--kinds`) → `outputs/ghost/<tag>/{moments,defenders}.parquet`; `--attribute`, `--jobs N`, `--set key=value` for sensitivity variants.
+- `src/acb/validate.py`, `scripts/validate_gap.py`: chance outcomes (points, xPts), game-clustered bootstrap, cross-fitted gap validation per chance.
 
 ## Progress (update as we go)
 
@@ -71,8 +72,10 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Done (5 Dec): help detector on drives, validated (lift 1.68 on kick-out receivers).
 - Done (6 Dec): optimiser (objective, constraints, annealing + random baseline, leave-one-out attribution, batch script), calibrated closing model, notebook 04, tests.
 - Done (6 Dec): drive-lane stop recalibrated on chance points (0.45, σ 4.8 ft; one-SE rule, see `docs/decisions.md`).
-- Running (6 Dec): full batch over 659 drives with attribution → `outputs/ghost/default/`.
-- Next: sensitivity variants (`drive_stop=0`, wide σ), validation with cross-fitted parameters (chance points now choose two parameters), sanity clips of ghost positions.
+- Done (6 Dec): full drive batch with attribution (`outputs/ghost/default/`), sensitivity runs (`stop0`, `wide`), drive-only cross-fitted validation (negative, underpowered; see `docs/decisions.md`).
+- Done (6 Dec): pick moments (`pick_scene`, `game_scenes(kinds=...)`); validation is now per chance over drives + picks.
+- Done (6 Dec): cross-fitted validation on drives + picks (`outputs/ghost/validation_dp/`): parameters unstable across folds, no validated gap–outcome link. Decided: fixed parameters (0.45 / 4.8) + sensitivity, model-based framing, drives headline / picks extension.
+- Next: coaching-rule checks of ghost positions in clips, pick batch with attribution, README figures.
 - README: the run instructions are kept current; Method and Results are for me to write.
 
 ## Data gotchas found so far

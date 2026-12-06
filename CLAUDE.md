@@ -63,6 +63,7 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `src/acb/optimise.py`: ghost defenders. `Scene` (frozen moment), `BestOptionObjective`, `MovementConstraint`, `DualAnnealing` / `RandomSearch`, `optimise()` (gap), `attribute()` (leave-one-out shares), `drive_scene` / `game_drive_scenes`.
 - `src/acb/calibrate.py`: fits behind the objective's parameters (closing model, drive-lane stop). Exploration in `notebooks/04_optimiser.ipynb`.
 - `scripts/run_optimiser.py`: drives and/or picks (`--kinds`) → `outputs/ghost/<tag>/{moments,defenders}.parquet`; `--attribute`, `--jobs N`, `--set key=value` for sensitivity variants.
+- `src/acb/rules.py`, `scripts/check_rules.py`: coaching-rule checks (goal side, weak-side help, strong-corner stay, rim protected) on real vs ghost positions → `outputs/ghost/<tag>/rules*.{parquet,csv}`; `--clips N` / `--events` render PNG + GIF with the `GhostDefenders` overlay (`animate(..., pause=)`) into `outputs/clips/ghost/<tag>/`.
 - `src/acb/validate.py`, `scripts/validate_gap.py`: chance outcomes (points, xPts), game-clustered bootstrap, cross-fitted gap validation per chance.
 
 ## Progress (update as we go)
@@ -75,7 +76,8 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Done (6 Dec): full drive batch with attribution (`outputs/ghost/default/`), sensitivity runs (`stop0`, `wide`), drive-only cross-fitted validation (negative, underpowered; see `docs/decisions.md`).
 - Done (6 Dec): pick moments (`pick_scene`, `game_scenes(kinds=...)`); validation is now per chance over drives + picks.
 - Done (6 Dec): cross-fitted validation on drives + picks (`outputs/ghost/validation_dp/`): parameters unstable across folds, no validated gap–outcome link. Decided: fixed parameters (0.45 / 4.8) + sensitivity, model-based framing, drives headline / picks extension.
-- Next: coaching-rule checks of ghost positions in clips, pick batch with attribution, README figures.
+- Done (7 Dec): coaching-rule checks + ghost clips on drives. Ghosts protect the rim (76% → 93%) and stay with strong-side corner shooters (74% → 85%) more often, but leave the paint on the weak side (51% → 34%) and are goal side less (92% → 74%). Batch outputs renamed to `moments.parquet` / `event_id` (old `drives.parquet` migrated).
+- Next: measure when the ghosts leave the paint (driver distance to rim, per rule), short notebook 05 for the rules, pick batch with attribution, README figures.
 - README: the run instructions are kept current; Method and Results are for me to write.
 
 ## Data gotchas found so far

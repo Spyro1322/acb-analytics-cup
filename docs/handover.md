@@ -79,4 +79,5 @@ Known weaknesses to carry forward: mid-range value over-predicted (0.97 vs 0.84)
 
 - Confirm the exact submission cut-off time on the submissions site / Discord.
 - Whether a GIF counts as one of the two README figures (assume yes).
-- Drive-lane stop: recalibrated on chance points (0.45, σ 4.8 ft). Validate the gap with cross-fitted parameters so it isn't circular.
+- Drive-lane stop: fixed at 0.45, σ 4.8 ft after the drives + picks validation (6 Dec); the points gap is reported as model-implied.
+- Coaching-rule checks done (7 Dec): ghosts protect the rim and corner shooters more, but leave the weak-side paint. Next: measure when (driver distance), then decide how to present it.

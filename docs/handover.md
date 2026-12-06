@@ -67,7 +67,7 @@ Done and pushed (about 4 days ahead of the plan above). Details, findings and li
 
 Known weaknesses to carry forward: mid-range value over-predicted (0.97 vs 0.84); the zone + contest combination is an assumption (sensitivity needed); the help detector over-detects with 3+ helpers; 3 drives have a suspect `leftHoop`.
 
-## Next: optimiser (proposed design, awaiting Spiros's OK)
+## Optimiser (defaults approved 6 Dec; built, see `acb.optimise` and notebook 04)
 
 1. **Moment:** 0.5 s into each drive (652 drives with full matchups); picks (screen frame + 0.5 s) second.
 2. **Objective:** expected value of the offense's best option, as a soft maximum (tunable temperature) over: the driver's rim shot from the value surface, contested by the nearest defender; and each other attacker's catch-and-shoot value at their spot, scaled down by defenders near the passing lane. Variants for sensitivity.
@@ -79,4 +79,4 @@ Known weaknesses to carry forward: mid-range value over-predicted (0.97 vs 0.84)
 
 - Confirm the exact submission cut-off time on the submissions site / Discord.
 - Whether a GIF counts as one of the two README figures (assume yes).
-- Confirm the optimiser defaults above (especially the 0.5 s moment and starting with drives).
+- Drive-lane stop parameter: keep as a stated prior (0.22), switch to the `max` form, or recalibrate on chance points (see `docs/decisions.md`, 6 Dec).

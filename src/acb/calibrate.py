@@ -1,0 +1,145 @@
+"""Calibration of the optimiser's objective parameters from the 10 tracking games.
+
+* :func:`closing_samples` / :func:`fit_closing`: how close the nearest defender
+  gets to a shot's release spot, given their distance ``t`` seconds earlier
+  (``close_floor_*``, ``close_tau_*`` in :class:`acb.optimise.BestOptionObjective`).
+* :func:`drive_lane_samples` / :func:`fit_lane_stop`: whether help near the
+  driver->rim lane at the drive moment lowers the chance of a rim attempt
+  (``drive_stop``, ``drive_sigma``).
+
+Both fits minimise a simple loss with Nelder-Mead; :func:`logo` refits leaving
+one game out, to check stability and out-of-sample fit.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
+from acb.optimise import HOOP, Scene
+
+#: Lags (frames) before release at which the defender distance is measured.
+CLOSING_LAGS = (12, 25)
+
+
+def closing_samples(game_id: int, tracking: pd.DataFrame | None = None) -> pd.DataFrame:
+    """One row per (shot, lag): nearest-defender distance to the release spot.
+
+    Columns: ``game_id``, ``three``, ``t`` (seconds before release), ``d``
+    (distance then, from tracking), ``d0`` (event ``closestDefDist`` at release).
+    Heaves and shots without a shooter or defender distance are skipped.
+    """
+    from acb.config import FPS
+    from acb.io import load_events, load_tracking
+
+    if tracking is None:
+        tracking = load_tracking(game_id)
+    tr = tracking[tracking["team"] != "ball"]
+    by_frame = {f: g for f, g in tr.groupby("frame")}
+    shots = load_events(game_id, "shots")
+    shots = shots[
+        shots["shooterId"].notna() & shots["closestDefDist"].notna() & shots["shotType"].ne("heave")
+    ]
+    rows = []
+    for _, s in shots.iterrows():
+        f = int(s["startFrame"])
+        now = by_frame.get(f)
+        if now is None:
+            continue
+        me = now[now["raw_player_id"] == int(s["shooterId"])]
+        if len(me) != 1:
+            continue
+        team, spot = me["team_id"].iloc[0], me[["x", "y"]].to_numpy()[0]
+        for lag in CLOSING_LAGS:
+            before = by_frame.get(f - lag)
+            if before is None:
+                continue
+            dfn = before[before["team_id"] != team][["x", "y"]].to_numpy()
+            if len(dfn) != 5:
+                continue
+            rows.append(
+                {
+                    "game_id": game_id,
+                    "three": bool(s["three"]),
+                    "t": lag / FPS,
+                    "d": float(np.min(np.hypot(*(dfn - spot).T))),
+                    "d0": float(s["closestDefDist"]),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def closing_predict(params: np.ndarray, d: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """``floor + (d - floor) exp(-t / tau)`` where ``d > floor``, else ``d``."""
+    floor, tau = params
+    return np.where(d > floor, floor + (d - floor) * np.exp(-t / tau), d)
+
+
+def _closing_loss(params, df: pd.DataFrame) -> float:
+    if params[0] <= 0 or params[1] <= 0:
+        return 1e9
+    pred = closing_predict(params, df["d"].to_numpy(), df["t"].to_numpy())
+    return float(np.abs(pred - df["d0"].to_numpy()).mean())
+
+
+def fit_closing(df: pd.DataFrame) -> tuple[np.ndarray, float]:
+    """(floor, tau) by least absolute deviation (median fit), and the mean abs error."""
+    r = minimize(_closing_loss, [2.0, 0.5], args=(df,), method="Nelder-Mead")
+    return r.x, float(r.fun)
+
+
+def drive_lane_samples(scenes: list[Scene]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Help defenders' distances to the driver->rim lane, rim attempt flag, game id.
+
+    Returns ``D`` (n, 4) sorted distances (ft) of the non-fixed defenders to the
+    segment from the driver to the rim point 3 ft in front of the hoop, ``y``
+    (drive ended ``shotNearBasket``) and ``game`` per scene.
+    """
+    dists, y, game = [], [], []
+    for s in scenes:
+        drv = s.attackers[s.ball]
+        rim = HOOP + (drv - HOOP) / np.linalg.norm(drv - HOOP) * 3.0
+        ab = rim - drv
+        q = s.defenders[~s.fixed]
+        t = np.clip(((q - drv) @ ab) / max(ab @ ab, 1e-9), 0, 1)
+        dists.append(np.sort(np.linalg.norm(q - (drv + t[:, None] * ab), axis=1)))
+        y.append(s.meta["end_type"] == "shotNearBasket")
+        game.append(s.meta["game_id"])
+    return np.array(dists), np.array(y), np.array(game)
+
+
+def lane_nll(params, D: np.ndarray, y: np.ndarray, form: str = "prod") -> float:
+    """Bernoulli negative log-likelihood of ``base * P(lane not stopped)``.
+
+    ``form="prod"``: helpers act independently; ``"max"``: only the best one counts.
+    """
+    base, stop, sigma = params
+    if not (0 < base < 1 and 0 <= stop < 1 and 0.3 < sigma < 15):
+        return 1e9
+    k = stop * np.exp(-0.5 * (D / sigma) ** 2)
+    through = np.prod(1 - k, axis=1) if form == "prod" else 1 - k.max(axis=1)
+    p = np.clip(base * through, 1e-6, 1 - 1e-6)
+    return float(-(y * np.log(p) + (~y) * np.log(1 - p)).sum())
+
+
+def fit_lane_stop(D: np.ndarray, y: np.ndarray, form: str = "prod") -> tuple[np.ndarray, float]:
+    """(base, stop, sigma) by maximum likelihood, and the minimised NLL."""
+    r = minimize(lane_nll, [0.45, 0.2, 3.0], args=(D, y, form), method="Nelder-Mead")
+    return r.x, float(r.fun)
+
+
+def logo(
+    groups: np.ndarray,
+    fit: Callable[[np.ndarray], tuple],
+    score: Callable[[tuple, np.ndarray], float],
+) -> tuple[list, float]:
+    """Leave-one-group-out: fit on the rest, score the held-out group; sum of scores."""
+    params, total = [], 0.0
+    for g in np.unique(groups):
+        p = fit(groups != g)
+        params.append(p)
+        total += score(p, groups == g)
+    return params, total

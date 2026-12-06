@@ -268,6 +268,20 @@ class ContestModel:
         """P(contested) for each row."""
         return self.model_.predict_proba(_design(df, self.use_speed))[:, 1]
 
+    def predict_array(self, def_dist: np.ndarray, three: np.ndarray) -> np.ndarray:
+        """Fast P(contested) from arrays (distance-only model), for inner loops.
+
+        Same result as :meth:`predict` without building a DataFrame; used by
+        the optimiser, which calls it tens of thousands of times per moment.
+        """
+        if self.use_speed:
+            raise ValueError("predict_array supports the distance-only model")
+        d = np.clip(np.asarray(def_dist, float), 0, 30)
+        t = np.broadcast_to(np.asarray(three, float), d.shape)
+        w = self.model_.coef_[0]
+        z = self.model_.intercept_[0] + w[0] * d + w[1] * np.log1p(d) + w[2] * t + w[3] * t * d
+        return expit(z)
+
 
 def shot_features(game_id: int, tracking: pd.DataFrame | None = None) -> pd.DataFrame:
     """One row per located, non-heave shot with contest-model features and outcomes.
@@ -323,3 +337,24 @@ def shot_features(game_id: int, tracking: pd.DataFrame | None = None) -> pd.Data
             "closing_speed": closing,
         }
     )
+
+
+def fit_value_models(games: list[int] | None = None) -> tuple[ValueSurface, ContestModel]:
+    """Build the default value surface and distance-only contest model from the data.
+
+    Same recipe as ``notebooks/02_value_surface.ipynb``: season aggregates for
+    zone FG%, the event shots of ``games`` (default: all 10) for FT points,
+    fouled-miss rates and the contest model.
+    """
+    from acb.config import data_dir
+    from acb.io import list_games
+
+    games = list_games() if games is None else games
+    shots = pd.concat([shot_features(g) for g in games], ignore_index=True)
+    agg = pd.read_csv(data_dir() / "aggregates" / "acb_shotsaggregates_20252026.csv")
+    league = league_shot_tables(agg)
+    ft = ft_points_per_attempt(shots, league.ft_pct)
+    fm_zone, fm_class = fouled_miss_rates(shots, league.fouled_miss_rate)
+    surface = ValueSurface.from_tables(league, ft, fm_zone, fm_class)
+    contest = ContestModel().fit(shots.dropna(subset=["closing_speed"]))
+    return surface, contest

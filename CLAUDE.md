@@ -60,14 +60,18 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `scripts/animate_clip.py`: render a GIF by `--drive`, `--pick` or `--frames` into `outputs/clips/`.
 - `src/acb/value.py`: FIBA zones from coordinates, league shot tables, value surface V(zone, contested) with FT points, `ContestModel`, `shot_features`. Exploration in `notebooks/02_value_surface.ipynb`.
 - `src/acb/help.py`: rule-based help detector on drives (`HelpRule`, `drive_help`, `game_help`) on top of `matchups`. Exploration and validation in `notebooks/03_help_detector.ipynb`.
+- `src/acb/optimise.py`: ghost defenders. `Scene` (frozen moment), `BestOptionObjective`, `MovementConstraint`, `DualAnnealing` / `RandomSearch`, `optimise()` (gap), `attribute()` (leave-one-out shares), `drive_scene` / `game_drive_scenes`.
+- `src/acb/calibrate.py`: fits behind the objective's parameters (closing model, drive-lane stop). Exploration in `notebooks/04_optimiser.ipynb`.
+- `scripts/run_optimiser.py`: all drives → `outputs/ghost/<tag>/{drives,defenders}.parquet`; `--attribute`, `--jobs N`, `--set key=value` for sensitivity variants.
 
 ## Progress (update as we go)
 
 - Done (5 Dec): loader + quality gate, animator. Tested in the pinned environment (`pytest`, `ruff`).
 - Done (5 Dec): tracking-to-event coordinate flip; value surface + distance→contest calibration.
 - Done (5 Dec): help detector on drives, validated (lift 1.68 on kick-out receivers).
-- Next: the optimiser. The proposed design is in `docs/handover.md` ("Next: optimiser") and waits for my OK on the defaults before building.
-- Paused 5 Dec, end of day; everything committed.
+- Done (6 Dec): optimiser (objective, constraints, annealing + random baseline, leave-one-out attribution, batch script), calibrated closing model, notebook 04, tests.
+- Open (6 Dec): the drive-lane stop parameter drives the gap size but is barely identified by the data (see `docs/decisions.md`). Needs my decision before the full batch run.
+- Next: full batch run over 659 drives with attribution (about 40 min on 8 workers), sensitivity variants, then sanity clips of ghost positions.
 - README: the run instructions are kept current; Method and Results are for me to write.
 
 ## Data gotchas found so far
@@ -77,6 +81,9 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - About 10% of player positions have `predError` > 3 ft; only 61% of live frames have all 10 under it, so flag, don't drop. About 1% of `predError` values are slightly negative (noise).
 - Aggregate shot `attempts` exclude fouled misses (box-score convention); event `shots` include them. Convert before mixing.
 - Use the 99.9th percentile of speed (~21.6 ft/s) for movement limits, not the max: tracking jumps reach 45–59 ft/s.
+- Drives carry `ballhandlerDefId` (the on-ball defender); no need to go through `matchups` for it.
+- Incomplete passes have no `receiverLoc`, so pass-interception models can't be fitted from passes with both locations (all of those are complete).
+- In ACB a contested rim attempt (1.25 pts) is worth more than an open corner three (1.22); contest barely moves 3-point value (about 4 FG points).
 
 ## Code conventions
 

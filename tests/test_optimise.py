@@ -14,6 +14,7 @@ from acb.optimise import (
     attribute,
     drive_scene,
     optimise,
+    pick_scene,
 )
 from acb.value import ZONES, ContestModel, ValueSurface
 
@@ -192,3 +193,52 @@ def test_drive_scene_from_tracking(sign):
 def test_drive_scene_needs_ten_players():
     drive, tracking = _tracking(1)
     assert drive_scene(drive, tracking.iloc[:-1], 1, delay_frames=12) is None
+
+
+def _pick(tracking: pd.DataFrame, ball_xy: tuple[float, float]) -> tuple[pd.Series, pd.DataFrame]:
+    ball = {
+        "frame": 112,
+        "team": "ball",
+        "team_id": pd.NA,
+        "raw_player_id": pd.NA,
+        "x": ball_xy[0],
+        "y": ball_xy[1],
+        "speed": 0.0,
+        "pred_error": 0.0,
+    }
+    tracking = pd.concat([tracking, pd.DataFrame([ball])], ignore_index=True)
+    pick = pd.Series(
+        {
+            "id": "p1",
+            "gameId": 1,
+            "chanceId": "c1",
+            "frame": 100,
+            "ballhandlerId": 1,
+            "ballhandlerDefId": 11,
+            "offTeamId": 100,
+            "defTeamId": 200,
+            "bhrDefType": "over",
+            "scrDefType": "soft",
+        }
+    )
+    return pick, tracking
+
+
+def test_pick_scene_needs_the_handler_on_the_ball():
+    _, tracking = _tracking(1)
+    pick, with_ball = _pick(tracking, (-25.0, 5.5))  # ball at the handler
+    s = pick_scene(pick, with_ball, 1, delay_frames=12)
+    assert s.meta["kind"] == "pick" and s.meta["ball_dist"] < 1
+    pick, passed = _pick(tracking, (-40.0, 22.0))  # ball already in the corner
+    assert pick_scene(pick, passed, 1, delay_frames=12) is None
+
+
+def test_pick_on_ball_defender_follows_matchups():
+    _, tracking = _tracking(1)
+    pick, with_ball = _pick(tracking, (-25.0, 5.0))
+    # after a switch, defender 15 has the handler
+    m = pd.DataFrame(
+        {"startFrame": [0], "endFrame": [200], "defPlayerId": [15], "offPlayerId": [1]}
+    )
+    s = pick_scene(pick, with_ball, 1, matchups=m, delay_frames=12)
+    assert list(s.fixed) == [False, False, False, False, True]

@@ -1,9 +1,9 @@
-"""Ghost defenders for every drive: positioning gap per drive and per defender.
+"""Ghost defenders for every drive and/or pick: positioning gap per moment and per defender.
 
 Writes to ``outputs/ghost/<tag>/``:
 
-* ``drives.parquet``: one row per drive (value actual / ghost, gap, metadata).
-* ``defenders.parquet``: one row per drive x defender (real and ghost position,
+* ``moments.parquet``: one row per moment (value actual / ghost, gap, metadata).
+* ``defenders.parquet``: one row per moment x defender (real and ghost position,
   distance moved and, with ``--attribute``, the leave-one-out share of the gap).
 
 Examples::
@@ -11,6 +11,7 @@ Examples::
     python scripts/run_optimiser.py --games 114243 --limit 20
     python scripts/run_optimiser.py --attribute --jobs 8
     python scripts/run_optimiser.py --set drive_stop=0 --tag no_drive_stop
+    python scripts/run_optimiser.py --kinds pick --attribute --jobs 8 --tag picks
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from acb.optimise import (
     MovementConstraint,
     Scene,
     attribute,
-    game_drive_scenes,
+    game_scenes,
     optimise,
 )
 from acb.value import fit_value_models
@@ -63,7 +64,7 @@ def _solve(scene: Scene) -> tuple[dict, list[dict]]:
         shares = dict(zip(a["def_idx"], a["share"]))
     defenders = [
         {
-            "drive_id": scene.meta["drive_id"],
+            "event_id": scene.meta["event_id"],
             "game_id": scene.meta["game_id"],
             "def_id": scene.defender_ids[i],
             "on_ball": bool(scene.fixed[i]),
@@ -93,7 +94,8 @@ def _parse_set(items: list[str]) -> dict:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--games", type=int, nargs="*", help="game ids (default: all)")
-    p.add_argument("--limit", type=int, help="max drives per game (for quick checks)")
+    p.add_argument("--kinds", nargs="+", default=["drive"], choices=["drive", "pick"])
+    p.add_argument("--limit", type=int, help="max moments per game (for quick checks)")
     p.add_argument("--attribute", action="store_true", help="leave-one-out shares (5x slower)")
     p.add_argument("--maxiter", type=int, default=300, help="dual_annealing iterations")
     p.add_argument("--seed", type=int, default=0)
@@ -110,9 +112,9 @@ def main() -> None:
 
     scenes = []
     for g in args.games or list_games():
-        gs = list(game_drive_scenes(g, load_tracking(g)))
+        gs = list(game_scenes(g, load_tracking(g), tuple(args.kinds)))
         scenes += gs[: args.limit] if args.limit else gs
-        print(f"game {g}: {len(gs)} drive scenes")
+        print(f"game {g}: {len(gs)} scenes")
 
     t0 = time.time()
     init = (objective, algorithm, args.attribute)
@@ -122,16 +124,16 @@ def main() -> None:
     else:
         _init(*init)
         results = [_solve(s) for s in scenes]
-    print(f"{len(scenes)} drives optimised in {time.time() - t0:.0f} s")
+    print(f"{len(scenes)} moments optimised in {time.time() - t0:.0f} s")
 
     out = OUT / args.tag
     out.mkdir(parents=True, exist_ok=True)
-    drives = pd.DataFrame([d for d, _ in results])
+    moments = pd.DataFrame([d for d, _ in results])
     defenders = pd.DataFrame([row for _, rows in results for row in rows])
-    drives.to_parquet(out / "drives.parquet", index=False)
+    moments.to_parquet(out / "moments.parquet", index=False)
     defenders.to_parquet(out / "defenders.parquet", index=False)
     print(
-        f"mean gap {drives['gap'].mean():.3f} pts (median {drives['gap'].median():.3f}); "
+        f"mean gap {moments['gap'].mean():.3f} pts (median {moments['gap'].median():.3f}); "
         f"written to {out}"
     )
 

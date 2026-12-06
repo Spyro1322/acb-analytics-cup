@@ -464,8 +464,85 @@ def attribute(
 
 # --- scenes from SkillCorner data -------------------------------------------------------
 
-#: Default moment: 0.5 s into the drive (12 frames at 25 fps).
+#: Default moment: 0.5 s after the event (drive start or screen), 12 frames at 25 fps.
 DRIVE_DELAY_FRAMES = round(0.5 * FPS)
+PICK_DELAY_FRAMES = round(0.5 * FPS)
+
+#: Skip pick moments where the ball is further than this from the handler (ft):
+#: the handler has already passed or lost it.
+MAX_BALL_DIST_FT = 5.0
+
+
+def scene_at(
+    frame: int,
+    handler: int,
+    off_team: int,
+    def_team: int,
+    tracking: pd.DataFrame,
+    sign: int,
+    on_ball_ids: list,
+    meta: dict,
+) -> Scene | None:
+    """Scene at ``frame`` with ``handler`` on the ball, or None if not usable.
+
+    Needs 5 attackers and 5 defenders in tracking, the handler among them, and
+    an on-ball defender: the first id in ``on_ball_ids`` that is on the court.
+    ``tracking`` is raw (court coordinates); ``sign`` is the attack sign
+    (:func:`acb.tracking.possession_signs`). Adds ``frame``, ``ball_dist``
+    (handler to ball, ft; NaN without a ball row) and ``max_pred_error`` to
+    ``meta``.
+    """
+    at = tracking[tracking["frame"] == frame]
+    rows = at[at["team"] != "ball"]
+    off = rows[rows["team_id"] == off_team].sort_values("raw_player_id")
+    dfn = rows[rows["team_id"] == def_team].sort_values("raw_player_id")
+    if len(off) != 5 or len(dfn) != 5 or pd.isna(handler):
+        return None
+    att_ids = tuple(int(p) for p in off["raw_player_id"])
+    def_ids = tuple(int(p) for p in dfn["raw_player_id"])
+    handler = int(handler)
+    if handler not in att_ids:
+        return None
+    on_ball = next(
+        (int(d) for d in on_ball_ids if d is not None and not pd.isna(d) and int(d) in def_ids),
+        None,
+    )
+    if on_ball is None:
+        return None
+
+    me = off[off["raw_player_id"] == handler].iloc[0]
+    ball = at[at["team"] == "ball"]
+    ball_dist = (
+        float(np.hypot(ball["x"].iloc[0] - me["x"], ball["y"].iloc[0] - me["y"]))
+        if len(ball)
+        else np.nan
+    )
+    speed = float(me["speed"])
+    return Scene(
+        attackers=off[["x", "y"]].to_numpy(float) * sign,
+        defenders=dfn[["x", "y"]].to_numpy(float) * sign,
+        ball=att_ids.index(handler),
+        fixed=np.array([d == on_ball for d in def_ids]),
+        driver_speed=speed if np.isfinite(speed) else 12.0,
+        attacker_ids=att_ids,
+        defender_ids=def_ids,
+        meta={
+            **meta,
+            "frame": frame,
+            "def_team_id": int(def_team),
+            "ball_dist": ball_dist,
+            "max_pred_error": float(rows["pred_error"].max()),
+        },
+    )
+
+
+def _on_ball_from_matchups(matchups: pd.DataFrame | None, frame: int, handler) -> int | None:
+    from acb.help import assignments_at
+
+    if matchups is None or pd.isna(handler):
+        return None
+    inv = {o: d for d, o in assignments_at(matchups, frame).items()}
+    return inv.get(int(handler))
 
 
 def drive_scene(
@@ -477,71 +554,84 @@ def drive_scene(
 ) -> Scene | None:
     """Scene at ``startFrame + delay_frames`` of a drive, or None if not usable.
 
-    Needs 5 attackers and 5 defenders in tracking at that frame, the ball
-    handler among them, and an on-ball defender (``ballhandlerDefId``, else the
-    ``matchups`` assignment at that frame). ``tracking`` is raw (court
-    coordinates); ``sign`` is the drive's attack sign
-    (:func:`acb.tracking.possession_signs`).
+    The on-ball defender is ``ballhandlerDefId``, else the ``matchups``
+    assignment at that frame. See :func:`scene_at`.
     """
-    from acb.help import assignments_at
-
     frame = int(drive["startFrame"]) + delay_frames
-    rows = tracking[(tracking["frame"] == frame) & (tracking["team"] != "ball")]
-    off = rows[rows["team_id"] == drive["offTeamId"]].sort_values("raw_player_id")
-    dfn = rows[rows["team_id"] == drive["defTeamId"]].sort_values("raw_player_id")
-    if len(off) != 5 or len(dfn) != 5 or pd.isna(drive["ballhandlerId"]):
-        return None
-    att_ids = tuple(int(p) for p in off["raw_player_id"])
-    def_ids = tuple(int(p) for p in dfn["raw_player_id"])
-    driver = int(drive["ballhandlerId"])
-    if driver not in att_ids:
-        return None
-
-    on_ball = drive.get("ballhandlerDefId")
-    if (pd.isna(on_ball) or int(on_ball) not in def_ids) and matchups is not None:
-        inv = {o: d for d, o in assignments_at(matchups, frame).items()}
-        on_ball = inv.get(driver)
-    if on_ball is None or pd.isna(on_ball) or int(on_ball) not in def_ids:
-        return None
-
-    speed = float(off.loc[off["raw_player_id"] == driver, "speed"].iloc[0])
-    return Scene(
-        attackers=off[["x", "y"]].to_numpy(float) * sign,
-        defenders=dfn[["x", "y"]].to_numpy(float) * sign,
-        ball=att_ids.index(driver),
-        fixed=np.array([d == int(on_ball) for d in def_ids]),
-        driver_speed=speed if np.isfinite(speed) else 12.0,
-        attacker_ids=att_ids,
-        defender_ids=def_ids,
-        meta={
-            "game_id": int(drive["gameId"]),
-            "drive_id": drive["id"],
-            "chance_id": drive["chanceId"],
-            "frame": frame,
-            "drive_end_frame": int(drive["endFrame"]),
-            "category": drive["category"],
-            "end_type": drive["endType"],
-            "max_pred_error": float(rows["pred_error"].max()),
-        },
+    handler = drive["ballhandlerId"]
+    on_ball = [drive.get("ballhandlerDefId"), _on_ball_from_matchups(matchups, frame, handler)]
+    meta = {
+        "kind": "drive",
+        "game_id": int(drive["gameId"]),
+        "event_id": drive["id"],
+        "chance_id": drive["chanceId"],
+        "category": drive["category"],
+        "end_type": drive["endType"],
+    }
+    return scene_at(
+        frame, handler, drive["offTeamId"], drive["defTeamId"], tracking, sign, on_ball, meta
     )
 
 
-def game_drive_scenes(
-    game_id: int, tracking: pd.DataFrame | None = None, delay_frames: int = DRIVE_DELAY_FRAMES
+def pick_scene(
+    pick: pd.Series,
+    tracking: pd.DataFrame,
+    sign: int,
+    matchups: pd.DataFrame | None = None,
+    delay_frames: int = PICK_DELAY_FRAMES,
+    max_ball_dist: float = MAX_BALL_DIST_FT,
+) -> Scene | None:
+    """Scene ``delay_frames`` after a pick's screen ``frame``, or None if not usable.
+
+    The ball handler must still have the ball (within ``max_ball_dist`` ft).
+    The on-ball defender is the ``matchups`` assignment at that frame (it
+    follows switches), else ``ballhandlerDefId``. The screener's defender is
+    free to move. See :func:`scene_at`.
+    """
+    frame = int(pick["frame"]) + delay_frames
+    handler = pick["ballhandlerId"]
+    on_ball = [_on_ball_from_matchups(matchups, frame, handler), pick.get("ballhandlerDefId")]
+    meta = {
+        "kind": "pick",
+        "game_id": int(pick["gameId"]),
+        "event_id": pick["id"],
+        "chance_id": pick["chanceId"],
+        "category": pick["bhrDefType"],
+        "end_type": pick["scrDefType"],
+    }
+    s = scene_at(
+        frame, handler, pick["offTeamId"], pick["defTeamId"], tracking, sign, on_ball, meta
+    )
+    if s is None or not (s.meta["ball_dist"] <= max_ball_dist):
+        return None
+    return s
+
+
+def game_scenes(
+    game_id: int,
+    tracking: pd.DataFrame | None = None,
+    kinds: tuple[str, ...] = ("drive",),
 ) -> Iterator[Scene]:
-    """Yield a :class:`Scene` for every usable drive of a game."""
+    """Yield a :class:`Scene` for every usable drive and/or pick of a game."""
     from acb.io import load_events, load_tracking
     from acb.tracking import possession_signs
 
     if tracking is None:
         tracking = load_tracking(game_id)
-    drives = load_events(game_id, "drives")
     matchups = load_events(game_id, "matchups")
     signs = possession_signs(load_events(game_id, "possessions"))
-    for _, d in drives.iterrows():
-        if d["possessionId"] not in signs.index:
-            continue
-        m = matchups[matchups["chanceId"] == d["chanceId"]]
-        s = drive_scene(d, tracking, int(signs[d["possessionId"]]), m, delay_frames)
-        if s is not None:
-            yield s
+    builders = {"drive": ("drives", drive_scene), "pick": ("picks", pick_scene)}
+    for kind in kinds:
+        family, build = builders[kind]
+        for _, e in load_events(game_id, family).iterrows():
+            if e["possessionId"] not in signs.index:
+                continue
+            m = matchups[matchups["chanceId"] == e["chanceId"]]
+            s = build(e, tracking, int(signs[e["possessionId"]]), m)
+            if s is not None:
+                yield s
+
+
+def game_drive_scenes(game_id: int, tracking: pd.DataFrame | None = None) -> Iterator[Scene]:
+    """Yield a :class:`Scene` for every usable drive of a game."""
+    return game_scenes(game_id, tracking, ("drive",))

@@ -178,30 +178,38 @@ def logo_linear_errors(v: np.ndarray, y: np.ndarray, groups: np.ndarray) -> np.n
     return err
 
 
-def points_grid(
-    scenes: list[Scene],
-    objective,
-    points: np.ndarray,
-    grid: dict[str, list[float]],
-) -> pd.DataFrame:
-    """Score objective parameters by how well value(actual) predicts chance points.
+def grid_values(
+    scenes: list[Scene], objective, grid: dict[str, list[float]]
+) -> dict[tuple, np.ndarray]:
+    """Objective at the real positions of every scene, for each grid combination.
 
-    For every combination in ``grid`` (parameter name -> values), evaluate the
-    objective at the real positions of each scene and fit ``points ~ a + b
-    value`` leaving one game out. Returns one row per combination with the
-    held-out ``mse``, ``diff`` (vs the best combination) and ``se`` of that
-    difference, clustered by game.
+    ``grid`` maps parameter names to values; keys of the result are value
+    tuples in the order of ``grid``.
     """
     from dataclasses import replace
     from itertools import product
 
-    games = np.array([s.meta["game_id"] for s in scenes])
     keys = list(grid)
-    errors = {}
+    out = {}
     for combo in product(*grid.values()):
         obj = replace(objective, **dict(zip(keys, combo)))
-        v = np.array([obj.bind(s)(s.defenders) for s in scenes])
-        errors[combo] = logo_linear_errors(v, points, games)
+        out[combo] = np.array([obj.bind(s)(s.defenders) for s in scenes])
+    return out
+
+
+def points_table(
+    values: dict[tuple, np.ndarray],
+    keys: list[str],
+    points: np.ndarray,
+    games: np.ndarray,
+) -> pd.DataFrame:
+    """Held-out fit of ``points ~ a + b value`` for each grid combination.
+
+    Returns one row per combination with the leave-one-game-out ``mse``,
+    ``diff`` (vs the best combination) and ``se`` of that difference, clustered
+    by game.
+    """
+    errors = {c: logo_linear_errors(v, points, games) for c, v in values.items()}
     best = min(errors, key=lambda k: errors[k].mean())
     ug = np.unique(games)
     rows = []
@@ -217,6 +225,20 @@ def points_grid(
             }
         )
     return pd.DataFrame(rows)
+
+
+def points_grid(
+    scenes: list[Scene],
+    objective,
+    points: np.ndarray,
+    grid: dict[str, list[float]],
+) -> pd.DataFrame:
+    """Score objective parameters by how well value(actual) predicts chance points.
+
+    :func:`grid_values` then :func:`points_table`, with games from the scenes.
+    """
+    games = np.array([s.meta["game_id"] for s in scenes])
+    return points_table(grid_values(scenes, objective, grid), list(grid), points, games)
 
 
 def one_se_choice(table: pd.DataFrame, order: list[str]) -> pd.Series:

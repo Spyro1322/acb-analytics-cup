@@ -166,6 +166,60 @@ class Trails:
         return list(self.lines.values())
 
 
+class GhostDefenders:
+    """Ghost positions from the optimiser, shown from ``frame`` on.
+
+    ``ghosts`` maps a defender's ``raw_player_id`` to their ghost ``(x, y)`` in
+    tracking coordinates (attack-frame ghosts times the moment's ``sign``).
+    Each ghost is a hollow circle in the defence's colour, joined by a dashed
+    line to where that defender is in the current frame. ``labels`` adds a
+    short text per defender (e.g. which coaching rules the ghost passes).
+    """
+
+    def __init__(
+        self,
+        frame: int,
+        ghosts: dict[int, tuple[float, float]],
+        labels: dict[int, str] | None = None,
+    ) -> None:
+        self.frame = frame
+        self.ghosts = ghosts
+        self.labels = labels or {}
+
+    def setup(self, ax: plt.Axes, ctx: ClipContext) -> None:
+        t = ctx.tracking
+        side = t.loc[t["raw_player_id"].isin(list(self.ghosts)), "team"]
+        color = HOME_COLOR if len(side) and side.iloc[0] == "home" else AWAY_COLOR
+        xy = np.array(list(self.ghosts.values()), float).reshape(-1, 2)
+        self.scat = ax.scatter(
+            xy[:, 0], xy[:, 1], s=220, facecolors="none", edgecolors=color,
+            linewidths=1.8, linestyles="--", zorder=4,
+        )  # fmt: skip
+        self.lines = {
+            k: ax.plot([], [], ls=":", lw=1.4, color=color, zorder=4)[0] for k in self.ghosts
+        }
+        self.texts = {
+            k: ax.text(x, y - 2.6, self.labels.get(k, ""), ha="center", va="top", fontsize=6,
+                       color=color, zorder=6)
+            for k, (x, y) in self.ghosts.items()
+        }  # fmt: skip
+        self.scat.set_visible(False)
+
+    def update(self, frame: int, rows: pd.DataFrame, ctx: ClipContext) -> list:
+        on = frame >= self.frame
+        self.scat.set_visible(on)
+        pos = rows.set_index("raw_player_id")[["x", "y"]] if len(rows) else None
+        for k, (gx, gy) in self.ghosts.items():
+            line, text = self.lines[k], self.texts[k]
+            text.set_visible(on)
+            if on and pos is not None and k in pos.index:
+                x, y = pos.loc[k].to_numpy(float).ravel()[:2]
+                line.set_data([x, gx], [y, gy])
+            else:
+                line.set_data([], [])
+        return [self.scat, *self.lines.values(), *self.texts.values()]
+
+
 def default_overlays() -> list[Overlay]:
     """Base layers: players, ball, clock."""
     return [Players(), Ball(), Clock()]
@@ -249,6 +303,7 @@ def animate(
     tracking: pd.DataFrame | None = None,
     history: int = 2 * FPS,
     dpi: int = 100,
+    pause: dict[int, float] | None = None,
 ) -> animation.FuncAnimation:
     """Animate frames ``start_frame..end_frame`` (inclusive) of a game.
 
@@ -258,6 +313,8 @@ def animate(
     clip is written with Pillow, ``.mp4`` needs ffmpeg. ``tracking`` lets you
     pass a pre-loaded or modified tidy frame instead of loading ``game_id``;
     ``history`` frames before the start are kept for overlays such as trails.
+    ``pause`` holds the given frames for that many seconds (e.g. the moment a
+    ghost overlay appears).
     """
     if end_frame < start_frame:
         raise ValueError("end_frame must be >= start_frame")
@@ -268,6 +325,11 @@ def animate(
     )
     empty = ctx.tracking.iloc[:0]
     frames = list(range(start_frame, end_frame + 1, step))
+    rate = fps if fps is not None else FPS / step
+    for f, sec in sorted((pause or {}).items(), reverse=True):
+        if f in frames:
+            i = frames.index(f)
+            frames[i:i] = [f] * round(sec * rate)
 
     def _update(frame: int) -> list:
         rows = by_frame.get(frame, empty)
@@ -280,7 +342,6 @@ def animate(
     if out is not None:
         out = Path(out)
         out.parent.mkdir(parents=True, exist_ok=True)
-        rate = fps if fps is not None else FPS / step
         if out.suffix.lower() == ".gif":
             writer = animation.PillowWriter(fps=rate)
         else:

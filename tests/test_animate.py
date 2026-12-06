@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from acb.animate import Trails, animate, draw_frame
+from acb.animate import GhostDefenders, Trails, animate, draw_frame
 
 
 def _synthetic(frames=range(10, 30), dead=(20, 21)):
@@ -91,3 +91,18 @@ def test_draw_frame_places_players():
     offsets = [c.get_offsets() for c in scat if len(c.get_offsets()) == 10]
     assert offsets, "players not drawn"
     np.testing.assert_allclose(offsets[0][:, 0], -40 + 8 * np.arange(10) + 0.2 * 12)
+
+
+def test_ghost_overlay_appears_at_its_frame_and_pause_repeats(tmp_path):
+    t = _synthetic().assign(raw_player_id=lambda d: d["player_id"])
+    ghost = GhostDefenders(16, {7: (10.0, 5.0), 8: (12.0, -5.0)}, {7: "+goal"})
+    rec = Recorder()
+    animate(
+        None, 14, 18, overlays=[ghost, rec], out=tmp_path / "g.gif", tracking=t, pause={16: 0.2}
+    )
+    frames = [f for f, _ in rec.calls]
+    assert frames.count(16) >= 5  # 0.2 s at 25 fps held on the ghost frame
+    assert ghost.scat.get_visible()
+    x, y = ghost.lines[7].get_data()
+    assert list(x)[-1] == 10.0 and list(y)[-1] == 5.0
+    assert ghost.texts[7].get_text() == "+goal"

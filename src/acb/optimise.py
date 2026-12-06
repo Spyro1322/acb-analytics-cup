@@ -489,8 +489,8 @@ def scene_at(
     an on-ball defender: the first id in ``on_ball_ids`` that is on the court.
     ``tracking`` is raw (court coordinates); ``sign`` is the attack sign
     (:func:`acb.tracking.possession_signs`). Adds ``frame``, ``ball_dist``
-    (handler to ball, ft; NaN without a ball row) and ``max_pred_error`` to
-    ``meta``.
+    (handler to ball, ft; NaN without a ball row), ``sign`` and
+    ``max_pred_error`` to ``meta``.
     """
     at = tracking[tracking["frame"] == frame]
     rows = at[at["team"] != "ball"]
@@ -529,6 +529,7 @@ def scene_at(
         meta={
             **meta,
             "frame": frame,
+            "sign": int(sign),
             "def_team_id": int(def_team),
             "ball_dist": ball_dist,
             "max_pred_error": float(rows["pred_error"].max()),

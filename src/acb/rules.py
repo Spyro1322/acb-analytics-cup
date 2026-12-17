@@ -110,13 +110,71 @@ def check_moment(
     """Paired rule checks for real and ghost positions of one moment.
 
     Returns one row per applicable (defender, rule): ``event_id``, ``def_id``
-    (<NA> for per-moment rules), ``rule``, ``actual``, ``ghost``.
+    (<NA> for per-moment rules), ``rule``, ``actual``, ``ghost``, plus context:
+    ``handler_dist`` (handler to hoop, ft), and per defender ``man_zone``,
+    ``man_dist`` (own man to hoop), ``man_handler_dist`` (own man to handler)
+    and ``paint_actual`` / ``paint_ghost`` (defender to the paint, ft; NaN on
+    per-moment rows).
     """
     man = matchup_index(scene, assign)
     a = rule_flags(scene, scene.defenders, man)
     g = rule_flags(scene, ghost, man)
     out = a.rename(columns={"passed": "actual"}).assign(ghost=g["passed"].to_numpy())
+    h = scene.attackers[scene.ball]
+    men = scene.attackers[man]
+    idx = out["def_idx"].to_numpy()
+    per = idx >= 0
+
+    def ctx(values: np.ndarray, fill) -> np.ndarray:
+        col = np.full(len(out), fill, dtype=object if isinstance(fill, str) else float)
+        col[per] = values[idx[per]]
+        return col
+
+    out["handler_dist"] = float(np.hypot(*(h - HOOP)))
+    out["man_zone"] = ctx(zone_of(men[:, 0], men[:, 1]), "")
+    out["man_dist"] = ctx(np.hypot(*(men - HOOP).T), np.nan)
+    out["man_handler_dist"] = ctx(np.hypot(*(men - h).T), np.nan)
+    out["paint_actual"] = ctx(paint_distance(scene.defenders), np.nan)
+    out["paint_ghost"] = ctx(paint_distance(ghost), np.nan)
     ids = np.array(scene.defender_ids + (pd.NA,), dtype=object)
-    out.insert(0, "def_id", ids[out["def_idx"].to_numpy()])
+    out.insert(0, "def_id", ids[idx])
     out.insert(0, "event_id", scene.meta.get("event_id"))
     return out.drop(columns="def_idx")
+
+
+# --- when to help: weak-side help as a function of the handler's distance ------------
+
+THREE_MAN_ZONES = ("corner_3", "above_break_3")
+
+
+def weak_side(rules: pd.DataFrame) -> pd.DataFrame:
+    """``weak_side_help`` rows with ``shooter`` (own man stands behind the arc)."""
+    w = rules[rules["rule"] == "weak_side_help"].copy()
+    w["shooter"] = w["man_zone"].isin(THREE_MAN_ZONES)
+    return w
+
+
+def logistic_fit(x: np.ndarray, y: np.ndarray, iters: int = 30) -> np.ndarray:
+    """Unpenalised logistic regression ``[b0, b1]`` of ``y`` on ``x`` (IRLS)."""
+    X = np.column_stack([np.ones(len(x)), np.asarray(x, float)])
+    y = np.asarray(y, float)
+    b = np.zeros(2)
+    for _ in range(iters):
+        p = 1.0 / (1.0 + np.exp(-(X @ b)))
+        w = p * (1 - p) + 1e-9
+        step = np.linalg.solve(X.T @ (w[:, None] * X), X.T @ (y - p))
+        b = b + step
+        if np.abs(step).max() < 1e-8:
+            break
+    return b
+
+
+def help_fit(w: pd.DataFrame, side: str, grid: np.ndarray) -> np.ndarray:
+    """``[d50, P(help) at each grid distance]`` for ``side`` ("actual"/"ghost").
+
+    ``d50`` is the handler distance (ft) at which the fitted probability that
+    the weak-side defender is in help position crosses one half.
+    """
+    b0, b1 = logistic_fit(w["handler_dist"], w[side])
+    d50 = -b0 / b1 if b1 != 0 else np.nan
+    return np.concatenate([[d50], 1.0 / (1.0 + np.exp(-(b0 + b1 * grid)))])

@@ -1,4 +1,4 @@
-"""Download the SkillCorner Liga ACB 2025/26 open dataset into ./data.
+"""Download the SkillCorner Liga ACB 2025/26 open dataset into ./data (or $ACB_DATA_DIR).
 
 Source: https://github.com/SkillCorner/opendata-basketball (MIT, (c) SkillCorner).
 The data is NOT stored in this repository; run this script once after cloning.
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.request
 from pathlib import Path
@@ -26,7 +27,8 @@ REF = "4bbed2e35e8fdd2cf083e8c8b280b3e5381a2c66"
 RAW = f"https://raw.githubusercontent.com/{REPO}/{REF}"
 LFS = f"https://media.githubusercontent.com/media/{REPO}/{REF}"  # Git LFS files
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+# Same rule as acb.config.data_dir(): $ACB_DATA_DIR if set, else <repo>/data.
+DATA_DIR = Path(os.environ.get("ACB_DATA_DIR") or Path(__file__).resolve().parents[1] / "data")
 
 STATIC_FILES = [
     "data/matches.json",
@@ -39,11 +41,11 @@ STATIC_FILES = [
 
 def download(url: str, dest: Path, force: bool = False) -> None:
     if dest.exists() and dest.stat().st_size > 0 and not force:
-        print(f"  skip  {dest.relative_to(DATA_DIR.parent)} (exists)")
+        print(f"  skip  {dest.relative_to(DATA_DIR)} (exists)")
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    print(f"  get   {dest.relative_to(DATA_DIR.parent)}")
+    print(f"  get   {dest.relative_to(DATA_DIR)}")
     with urllib.request.urlopen(url, timeout=120) as resp, open(tmp, "wb") as fh:
         while chunk := resp.read(1 << 20):
             fh.write(chunk)
@@ -55,7 +57,7 @@ def download(url: str, dest: Path, force: bool = False) -> None:
 
 
 def local_path(repo_path: str) -> Path:
-    # repo paths start with "data/"; mirror them under ./data
+    # repo paths start with "data/"; mirror them under DATA_DIR
     return DATA_DIR / Path(repo_path).relative_to("data")
 
 

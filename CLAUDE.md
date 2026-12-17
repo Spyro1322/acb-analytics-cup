@@ -66,6 +66,7 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `src/acb/rules.py`, `scripts/check_rules.py`: coaching-rule checks (goal side, weak-side help, strong-corner stay, rim protected) on real vs ghost positions → `outputs/ghost/<tag>/rules*.{parquet,csv}`; `--clips N` / `--events` render PNG + GIF with the `GhostDefenders` overlay (`animate(..., pause=)`) into `outputs/clips/ghost/<tag>/`.
 - `scripts/help_rule.py`: when-to-help curves (weak-side help vs handler distance, real vs ghost, shooter vs not) → `outputs/ghost/<tag>/help_{threshold,curve}.csv`, `outputs/figures/help_rule.png`. Exploration and findings in `notebooks/05_coaching_rules.ipynb`.
 - `src/acb/validate.py`, `scripts/validate_gap.py`: chance outcomes (points, xPts), game-clustered bootstrap, cross-fitted gap validation per chance.
+- `src/acb/baseline.py`, `scripts/run_baseline.py`: typical-defender baseline (gradient boosting on the defender's offset from his man, trained on `matchups` pairs, held out by game) and the habit/scheme split of the gap → `outputs/ghost/<tag>/typical_*`. Exploration in `notebooks/06_typical_defender.ipynb`.
 
 ## Progress (update as we go)
 
@@ -79,7 +80,9 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Done (6 Dec): cross-fitted validation on drives + picks (`outputs/ghost/validation_dp/`): parameters unstable across folds, no validated gap–outcome link. Decided: fixed parameters (0.45 / 4.8) + sensitivity, model-based framing, drives headline / picks extension.
 - Done (7 Dec): coaching-rule checks + ghost clips on drives. Ghosts protect the rim (76% → 93%) and stay with strong-side corner shooters (74% → 85%) more often, but leave the paint on the weak side (51% → 34%) and are goal side less (92% → 74%). Batch outputs renamed to `moments.parquet` / `event_id` (old `drives.parquet` migrated).
 - Done (17 Dec): when-to-help rule. Ghosts guarding a weak-side shooter stay home until the driver is inside ~15 ft (real defenders: at 25 ft, 41% in help vs ghost 18%); guarding a non-shooter they sink from ~26 ft (real ~31 ft). Holds for `wide`, vanishes with `stop0`. Outcome check uninformative. Notebook 05.
-- Next: typical-defender baseline (split the gap into habit vs scheme), then pick batch, README figures.
+- Done (17 Dec): typical-defender baseline. Held-out median error 2.97 ft (on his man 7.11). Drive gap 0.116 = habit −0.005 (−0.008 to −0.002) + scheme 0.121: real defenders sit where ACB defenders typically sit; the gap is league vs model, not team vs team (team habits −0.013 to +0.004). Ball velocity sharpens accuracy slightly (3.05 → 2.97 ft) but leaves the split unchanged. Caveat: a per-defender norm can't express coordinated help. Notebook 06.
+- Done (17 Dec): pick batch (`outputs/ghost/picks/`): 1,474 moments, mean gap 0.101 (median 0.098).
+- Next: rule checks and baseline on picks, README figures.
 - README: the run instructions are kept current; Method and Results are for me to write.
 
 ## Data gotchas found so far

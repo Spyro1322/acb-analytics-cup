@@ -46,6 +46,7 @@ STEPS: list[tuple[str, list[str], Path]] = [
      GHOST / "default" / "typical_summary.csv"),
     ("baseline-picks", ["run_baseline.py", "--tag", "picks"],
      GHOST / "picks" / "typical_summary.csv"),
+    ("breakdowns", ["breakdowns.py"], GHOST / "players.csv"),
     ("figures", ["make_figures.py"], ROOT / "docs" / "figures" / "ghost_drive.png"),
 ]  # fmt: skip
 

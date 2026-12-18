@@ -58,6 +58,7 @@ def _objective(tag: str, surface, contest) -> BestOptionObjective:
     """The batch's objective: defaults, plus the overrides its tag was run with."""
     known = {
         "default": {},
+        "picks": {},
         "stop0": {"drive_stop": 0.0},
         "wide": {"drive_stop": 0.3, "drive_sigma": 14.0},
     }

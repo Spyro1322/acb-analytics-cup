@@ -67,6 +67,9 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `scripts/help_rule.py`: when-to-help curves (weak-side help vs handler distance, real vs ghost, shooter vs not) → `outputs/ghost/<tag>/help_{threshold,curve}.csv`, `outputs/figures/help_rule.png`. Exploration and findings in `notebooks/05_coaching_rules.ipynb`.
 - `src/acb/validate.py`, `scripts/validate_gap.py`: chance outcomes (points, xPts), game-clustered bootstrap, cross-fitted gap validation per chance.
 - `src/acb/baseline.py`, `scripts/run_baseline.py`: typical-defender baseline (gradient boosting on the defender's offset from his man, trained on `matchups` pairs, held out by game) and the habit/scheme split of the gap → `outputs/ghost/<tag>/typical_*`. Exploration in `notebooks/06_typical_defender.ipynb`.
+- `src/acb/figures.py`, `scripts/make_figures.py`: the two README figures (one drive, real vs ghost; when-to-help curves) from saved outputs → `docs/figures/`.
+- `scripts/run_all.py`: every step in order (ghost batches, validation, rules, help curves, baseline, figures); skips steps whose output exists, `--list`, `--only`, `--force`, `--jobs`.
+- `docs/factsheet.md`: every headline number with its CI, for the README and the video.
 
 ## Progress (update as we go)
 
@@ -82,7 +85,8 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Done (17 Dec): when-to-help rule. Ghosts guarding a weak-side shooter stay home until the driver is inside ~15 ft (real defenders: at 25 ft, 41% in help vs ghost 18%); guarding a non-shooter they sink from ~26 ft (real ~31 ft). Holds for `wide`, vanishes with `stop0`. Outcome check uninformative. Notebook 05.
 - Done (17 Dec): typical-defender baseline. Held-out median error 2.97 ft (on his man 7.11). Drive gap 0.116 = habit −0.005 (−0.008 to −0.002) + scheme 0.121: real defenders sit where ACB defenders typically sit; the gap is league vs model, not team vs team (team habits −0.013 to +0.004). Ball velocity sharpens accuracy slightly (3.05 → 2.97 ft) but leaves the split unchanged. Caveat: a per-defender norm can't express coordinated help. Notebook 06.
 - Done (17 Dec): pick batch (`outputs/ghost/picks/`): 1,474 moments, mean gap 0.101 (median 0.098).
-- Next: rule checks and baseline on picks, README figures.
+- Done (18 Dec): rule checks and baseline on picks: same pattern as drives, stronger (weak-side help 46% → 20%, rim protected 85% → 98%); gap 0.101 = habit −0.006 + scheme 0.107. README figures (`make_figures.py`), `run_all.py`, README status section removed, `docs/factsheet.md`.
+- Next: full `run_all.py` from a clean clone; Spiros writes README Method/Results and records the video; submit.
 - README: the run instructions are kept current; Method and Results are for me to write.
 
 ## Data gotchas found so far

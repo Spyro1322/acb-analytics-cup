@@ -1,6 +1,6 @@
 # Ghost Help: where ACB help defenders should have been
 
-> SkillCorner Analytics Cup, basketball track (Liga Endesa ACB 2025/26) · **Video:** [YouTube link] · **Interactive viewer:** [link, TODO]
+> SkillCorner Analytics Cup, basketball track (Liga Endesa ACB 2025/26) · **Video:** [YouTube link] · **Interactive viewer:** see [Build on it](#build-on-it)
 
 ## Why this question
 
@@ -71,7 +71,7 @@ Objective, constraint and search are swappable classes (`src/acb/optimise.py`), 
 - a court animator with plug-in overlays;
 - a coaching-rule checker;
 - the typical-defender baseline;
-- an interactive what-if viewer [TODO].
+- a what-if viewer (drag a defender, watch the value update): `run_all.py` writes `outputs/viewer/index.html`, one file for any browser.
 
 Tests run without the data.
 

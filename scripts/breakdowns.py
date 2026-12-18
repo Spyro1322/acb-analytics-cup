@@ -13,6 +13,8 @@ Reads saved outputs only (no re-optimising). Writes:
   kind) with chance-bootstrap CIs, and whether the adjusted share differs from 0.
 * ``outputs/ghost/<tag>/quality.csv``: headline numbers on all moments and on
   moments with every player's ``predError`` within 3 ft and 2 ft.
+* ``outputs/ghost/seeds.csv`` (if ``outputs/ghost/seed*/`` exist): the drive
+  batch re-run with other optimiser seeds vs the default (seed 0).
 
     python scripts/breakdowns.py
 """
@@ -31,6 +33,7 @@ from acb.breakdown import (
     quality_check,
     role_excess,
     role_table,
+    seed_comparison,
 )
 from acb.io import load_events, load_rosters
 
@@ -113,6 +116,21 @@ def main() -> None:
         q = quality_check(m, rules, n_boot=args.boot)
         q.to_csv(GHOST / tag / "quality.csv", index=False)
         print(f"\nquality filter, {tag}\n" + q.round(3).T.to_string(header=False))
+
+    # optimiser seeds (drives)
+    seeds = sorted(d.name for d in GHOST.glob("seed*") if (d / "moments.parquet").exists())
+    if seeds:
+        runs = {}
+        for tag in ["default", *seeds]:
+            r = GHOST / tag / "rules.parquet"
+            runs[tag] = (
+                pd.read_parquet(GHOST / tag / "moments.parquet"),
+                pd.read_parquet(GHOST / tag / "defenders.parquet"),
+                pd.read_parquet(r) if r.exists() else None,
+            )
+        sc = seed_comparison(runs, "default", n_boot=args.boot)
+        sc.to_csv(GHOST / "seeds.csv", index=False)
+        print("\noptimiser seeds (drives)\n" + sc.round(3).T.to_string(header=False))
 
 
 if __name__ == "__main__":

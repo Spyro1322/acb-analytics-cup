@@ -175,3 +175,38 @@ def quality_check(
                 row[f"{rule}_ghost"] = g["ghost"].mean()
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def seed_comparison(
+    runs: dict[str, tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame | None]],
+    base: str,
+    n_boot: int = 1000,
+) -> pd.DataFrame:
+    """Compare ghost batches that differ only in the optimiser's random seed.
+
+    ``runs[tag] = (moments, defenders, rules or None)``. Per tag: mean gap with
+    a game-clustered CI, correlation of the per-moment gap with ``base``, how
+    far its ghosts are from the ``base`` ghosts (off-ball defenders), and the
+    ghost pass rate of each coaching rule.
+    """
+    bm, bd, _ = runs[base]
+    bgap = bm.set_index("event_id")["gap"]
+    bxy = bd[~bd["on_ball"]].set_index(["event_id", "def_id"])[["x_ghost", "y_ghost"]]
+    rows = []
+    for tag, (m, d, rules) in runs.items():
+        row = {"tag": tag, "moments": len(m)}
+        row["gap"], row["gap_low"], row["gap_high"] = mean_ci(m, "gap", n=n_boot)
+        g = m.set_index("event_id")["gap"].reindex(bgap.index)
+        row["gap_corr_with_base"] = float(np.corrcoef(g.dropna(), bgap[g.notna()])[0, 1])
+        xy = d[~d["on_ball"]].set_index(["event_id", "def_id"])[["x_ghost", "y_ghost"]]
+        both = bxy.join(xy, rsuffix="_run", how="inner")
+        dist = np.hypot(
+            both["x_ghost"] - both["x_ghost_run"], both["y_ghost"] - both["y_ghost_run"]
+        )
+        row["ghost_shift_median_ft"] = float(dist.median())
+        row["ghost_within_3ft"] = float((dist <= 3.0).mean())
+        if rules is not None:
+            for rule, r in rules.groupby("rule"):
+                row[f"{rule}_ghost"] = r["ghost"].mean()
+        rows.append(row)
+    return pd.DataFrame(rows)

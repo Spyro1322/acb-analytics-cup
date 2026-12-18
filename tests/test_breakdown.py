@@ -10,6 +10,7 @@ from acb.breakdown import (
     quality_check,
     role_excess,
     role_table,
+    seed_comparison,
 )
 from acb.value import HOOP_X
 
@@ -99,3 +100,20 @@ def test_coverage_and_quality_tables():
     assert list(cov["coverage"]) == ["over"]
     q = quality_check(m, thresholds=(None, 3.0), n_boot=100)
     assert list(q["moments"]) == [60, int((m["max_pred_error"] <= 3.0).sum())]
+
+
+def test_seed_comparison_identical_runs():
+    d = _defenders("drive-1-1-0")
+    d["x_ghost"], d["y_ghost"] = d["x"] + 1.0, d["y"]
+    m = pd.DataFrame({"event_id": ["drive-1-1-0", "drive-1-1-1"], "game_id": [1, 2],
+                      "gap": [0.10, 0.12]})  # fmt: skip
+    d2 = pd.concat([d, d.assign(event_id="drive-1-1-1")], ignore_index=True)
+    shifted = d2.assign(x_ghost=d2["x_ghost"] + 2.0)
+    out = seed_comparison(
+        {"base": (m, d2, None), "s1": (m.assign(gap=m["gap"] + 0.01), shifted, None)},
+        "base",
+        n_boot=50,
+    ).set_index("tag")
+    assert out.loc["base", "ghost_shift_median_ft"] == 0.0
+    assert np.isclose(out.loc["s1", "ghost_shift_median_ft"], 2.0)
+    assert np.isclose(out.loc["s1", "gap_corr_with_base"], 1.0)

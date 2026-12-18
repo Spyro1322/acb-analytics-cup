@@ -48,6 +48,7 @@ STEPS: list[tuple[str, list[str], Path]] = [
      GHOST / "picks" / "typical_summary.csv"),
     ("breakdowns", ["breakdowns.py"], GHOST / "players.csv"),
     ("figures", ["make_figures.py"], ROOT / "docs" / "figures" / "ghost_drive.png"),
+    ("viewer", ["export_viewer.py"], ROOT / "outputs" / "viewer" / "index.html"),
 ]  # fmt: skip
 
 

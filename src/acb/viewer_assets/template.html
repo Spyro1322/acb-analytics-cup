@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Help: what-if viewer</title>
+<style>
+  :root {
+    --real: #257de0; --ghost: #f47230; --att: #a3a3a3;
+    --ink: #191919; --ink2: #666666; --line: #c9c9c9; --grid: #ececec;
+    --bg: #ffffff; --panel: #f6f6f6; --good: #2e7d32; --bad: #c62828;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 18px 24px 6px; max-width: 1100px; }
+  h1 { font-size: 19px; margin: 0 0 4px; font-weight: 600; }
+  header p { margin: 0; color: var(--ink2); }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
+              padding: 10px 24px; }
+  .controls label { color: var(--ink2); }
+  select, button { font: inherit; color: var(--ink); }
+  button { background: #fff; border: 1px solid var(--line); border-radius: 6px;
+           padding: 4px 12px; cursor: pointer; }
+  button:hover { border-color: var(--ink2); }
+  #scrub { width: 300px; }
+  #clock { font-variant-numeric: tabular-nums; color: var(--ink2); min-width: 150px; }
+  main { display: grid; grid-template-columns: minmax(380px, 640px) minmax(300px, 380px);
+         gap: 24px; padding: 4px 24px 28px; align-items: start; }
+  .courtwrap { position: relative; }
+  svg { display: block; width: 100%; height: auto; user-select: none; }
+  #court { touch-action: none; }
+  .panel { background: var(--panel); border-radius: 8px; padding: 14px 16px; }
+  .big { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 15px; font-weight: 400; color: var(--ink2); }
+  .sub { color: var(--ink2); margin-bottom: 12px; }
+  .cmp { display: grid; grid-template-columns: 12px 1fr auto; gap: 4px 8px;
+         align-items: center; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+  .sw { width: 10px; height: 10px; border-radius: 50%; }
+  .meter { height: 8px; background: #e2e2e2; border-radius: 4px; overflow: hidden; margin: 4px 0 2px; }
+  .meter div { height: 100%; background: var(--ghost); border-radius: 4px; width: 0; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th { text-align: right; font-weight: 500; color: var(--ink2); padding: 3px 4px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--grid); }
+  tr.best td { font-weight: 600; }
+  .wbar { display: inline-block; height: 8px; background: var(--ink2); border-radius: 0 4px 4px 0;
+          vertical-align: middle; margin-right: 4px; }
+  .note { color: var(--ink2); font-size: 12.5px; margin-top: 10px; }
+  #parity { font-size: 12.5px; margin-top: 10px; }
+  #parity.fail { color: var(--bad); font-weight: 600; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ink2); font-size: 13px; margin: 6px 0 0; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .tip { position: fixed; pointer-events: none; background: #fff; color: var(--ink);
+         border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12.5px;
+         box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; max-width: 260px; z-index: 5; }
+  .tip b { font-weight: 600; }
+  .draggable { cursor: grab; } .draggable:active { cursor: grabbing; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ghost Help: what-if viewer</h1>
+  <p>ACB drives and picks with the model's <b style="color:var(--ghost)">ghost</b> defenders.
+  At the frozen moment (0.5 s in), drag a <b style="color:var(--real)">defender</b> (each can
+  move up to 10.8 ft; the on-ball defender is held) and watch the offence's best-option value,
+  from a shot-value model, update. Data: SkillCorner ACB 2025/26 open data.</p>
+</header>
+
+<div class="controls">
+  <label>Moment <select id="moment"></select></label>
+  <button id="play" aria-label="Play">Play</button>
+  <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Frame">
+  <span id="clock"></span>
+  <button id="toMoment">Go to moment</button>
+  <label><input type="checkbox" id="showGhosts" checked> Ghosts</label>
+  <label><input type="checkbox" id="showOptions" checked> Options</label>
+  <button id="reset">Reset to real</button>
+  <button id="snap">Snap to ghosts</button>
+</div>
+
+<main>
+  <div class="courtwrap">
+    <svg id="court" role="img" aria-label="Half court with players"></svg>
+    <div class="legend">
+      <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="var(--att)"/></svg>Attackers</span>
+      <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="var(--real)"/></svg>Defenders (drag me)</span>
+      <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="var(--ghost)"/></svg>Ghosts (model)</span>
+      <span><svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--ink)" stroke-width="1.5"/></svg>Ball handler</span>
+      <span><svg width="12" height="12"><rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" fill="none" stroke="var(--ink2)"/></svg>Shot options</span>
+    </div>
+    <svg id="timeline" role="img" aria-label="Value over time at the real positions"></svg>
+  </div>
+
+  <div class="panel">
+    <div class="big" id="valueNow">–</div>
+    <div class="sub" id="valueSub">offence's best-option value</div>
+    <div class="cmp">
+      <span class="sw" style="background:var(--real)"></span><span>Real defence</span><span id="vReal"></span>
+      <span class="sw" style="background:var(--real);opacity:.45"></span><span>Your defence</span><span id="vMine"></span>
+      <span class="sw" style="background:var(--ghost)"></span><span>Ghost defence</span><span id="vGhost"></span>
+    </div>
+    <div>Gap closed by your moves: <b id="closed">0%</b></div>
+    <div class="meter"><div id="meterFill"></div></div>
+    <table id="options" aria-label="Offence's options">
+      <thead><tr><th>Option</th><th>Contest ft</th><th>P(contest)</th><th>P(through)</th><th>Value</th><th>Weight</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="note" id="frameNote"></div>
+    <div class="note">Value: soft maximum over a rim attack and each teammate's catch-and-shoot,
+      each scaled by its contest at release and by the chance help stops the lane. A model
+      counterfactual, not a measured outcome. The ghosts' spacing penalty (3 ft) is not applied to
+      your moves.</div>
+    <div id="parity"></div>
+  </div>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>/*OBJECTIVE_JS*/</script>
+<script>
+"use strict";
+const DATA = /*DATA_JSON*/;
+const P = DATA.params, C = DATA.params.court;
+const NS = "http://www.w3.org/2000/svg";
+const X0 = -47.5, X1 = 1.5, Y0 = -26.5, Y1 = 26.5;   // view in feet, attack frame
+const R = 1.15;                                       // player radius (ft)
+const court = document.getElementById("court");
+const tl = document.getElementById("timeline");
+const tip = document.getElementById("tip");
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 2) => (v == null || !isFinite(v) ? "–" : v.toFixed(d));
+const sy = (y) => -y;  // court +y is up on screen
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// ---- court -------------------------------------------------------------------------
+court.setAttribute("viewBox", `${X0} ${-Y1} ${X1 - X0} ${Y1 - Y0}`);
+function drawCourt() {
+  const g = el("g", { fill: "none", stroke: "var(--line)", "stroke-width": 0.18 }, court);
+  const B = -C.half_length, W = C.half_width;
+  el("rect", { x: B, y: -W, width: -B, height: 2 * W }, g);
+  el("rect", { x: B, y: -C.paint_half_width, width: C.paint_x_end - B, height: 2 * C.paint_half_width }, g);
+  el("circle", { cx: C.paint_x_end, cy: 0, r: 5.9 }, g);
+  const cy = C.corner_y;
+  el("path", { d: `M ${B} ${-cy} L ${C.corner_x_end} ${-cy} A ${C.three_radius} ${C.three_radius} 0 0 1 ${C.corner_x_end} ${cy} L ${B} ${cy}` }, g);
+  el("path", { d: `M ${C.hoop_x} ${-C.ra_radius} A ${C.ra_radius} ${C.ra_radius} 0 0 1 ${C.hoop_x} ${C.ra_radius}` }, g);
+  el("line", { x1: B + 3.94, y1: -2.95, x2: B + 3.94, y2: 2.95, "stroke-width": 0.3 }, g);
+  el("circle", { cx: C.hoop_x, cy: 0, r: 0.75 }, g);
+  el("path", { d: `M 0 -5.9 A 5.9 5.9 0 0 0 0 5.9` }, g);
+}
+drawCourt();
+const layers = {};
+for (const name of ["radius", "links", "options", "ghosts", "players", "ball", "labels"])
+  layers[name] = el("g", {}, court);
+
+// ---- state -------------------------------------------------------------------------
+let M = null;        // current moment
+let idx = 0;         // frame index
+let mine = null;     // your defender positions at the moment
+let playing = false, timer = null;
+const showGhosts = $("showGhosts"), showOptions = $("showOptions");
+
+function momentIndex() { return M.frames.findIndex((f) => f.f === M.frame); }
+function atMoment() { return M.frames[idx].f === M.frame; }
+const evalAt = (defs) => evaluateObjective(M.prep, P, defs);
+
+// ---- tooltip -----------------------------------------------------------------------
+function showTip(evt, html) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = evt.clientX + pad, y = evt.clientY + pad;
+  if (x + w > innerWidth - 4) x = evt.clientX - w - pad;
+  if (y + h > innerHeight - 4) y = evt.clientY - h - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+function hover(node, html) {
+  node.addEventListener("pointerenter", (e) => showTip(e, html()));
+  node.addEventListener("pointermove", (e) => showTip(e, html()));
+  node.addEventListener("pointerleave", hideTip);
+}
+
+// ---- drawing -----------------------------------------------------------------------
+function clear(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+
+function dot(g, x, y, fill, extra) {
+  // 2px surface ring so overlapping marks stay separate
+  return el("circle", Object.assign({ cx: x, cy: sy(y), r: R, fill, stroke: "#fff", "stroke-width": 0.3 }, extra || {}), g);
+}
+
+function render() {
+  for (const g of Object.values(layers)) clear(g);
+  const fr = M.frames[idx];
+  const frozen = atMoment();
+  const defs = frozen ? mine : fr.def;
+
+  if (frozen) {
+    M.real.forEach((p, i) => {
+      if (M.fixed[i]) return;
+      el("circle", { cx: p[0], cy: sy(p[1]), r: M.radius, fill: "none", stroke: "var(--real)",
+                     "stroke-opacity": 0.25, "stroke-width": 0.15, "stroke-dasharray": "0.6 0.6" }, layers.radius);
+      const m = mine[i];
+      if (Math.hypot(m[0] - p[0], m[1] - p[1]) > 0.3) {
+        el("circle", { cx: p[0], cy: sy(p[1]), r: R, fill: "none", stroke: "var(--real)", "stroke-width": 0.2, "stroke-opacity": 0.6 }, layers.links);
+        el("line", { x1: p[0], y1: sy(p[1]), x2: m[0], y2: sy(m[1]), stroke: "var(--real)", "stroke-width": 0.2, "stroke-opacity": 0.6 }, layers.links);
+      }
+    });
+    if (showGhosts.checked) {
+      M.ghost.forEach((g, i) => {
+        if (M.fixed[i]) return;
+        const p = M.real[i];
+        el("line", { x1: p[0], y1: sy(p[1]), x2: g[0], y2: sy(g[1]), stroke: "var(--ghost)", "stroke-width": 0.2, "stroke-dasharray": "0.5 0.5" }, layers.links);
+        const c = dot(layers.ghosts, g[0], g[1], "var(--ghost)", { "fill-opacity": 0.9 });
+        hover(c, () => `<b>Ghost of ${M.defender_names[i]}</b><br>moves ${fmt(Math.hypot(g[0] - p[0], g[1] - p[1]), 1)} ft`);
+      });
+    }
+    if (showOptions.checked) drawOptions(evalAt(mine));
+  }
+
+  fr.att.forEach((p, i) => {
+    if (!p) return;
+    const c = dot(layers.players, p[0], p[1], "var(--att)");
+    hover(c, () => `<b>${M.attacker_names[i]}</b> (offence)`);
+    if (i === M.ball && frozen) el("circle", { cx: p[0], cy: sy(p[1]), r: R + 0.8, fill: "none", stroke: "var(--ink)", "stroke-width": 0.22 }, layers.players);
+  });
+  if (!frozen && fr.ball) el("circle", { cx: fr.ball[0], cy: sy(fr.ball[1]), r: 0.55, fill: "var(--ink)", stroke: "#fff", "stroke-width": 0.2 }, layers.ball);
+
+  defs.forEach((p, i) => {
+    if (!p) return;
+    const free = frozen && !M.fixed[i];
+    const c = dot(layers.players, p[0], p[1], "var(--real)", free ? { class: "draggable" } : {});
+    hover(c, () => `<b>${M.defender_names[i]}</b>${M.fixed[i] ? " (on the ball, held)" : free ? "<br>drag to move (≤ " + M.radius.toFixed(1) + " ft)" : ""}`);
+    if (free) c.addEventListener("pointerdown", (e) => startDrag(e, i));
+    else if (!frozen && !M.fixed[i]) c.addEventListener("pointerdown", () => { goTo(momentIndex()); });
+  });
+  updatePanel();
+  drawTimeline();
+}
+
+function drawOptions(res) {
+  const best = res.weight.indexOf(Math.max(...res.weight));
+  M.prep.targets.forEach((t, k) => {
+    const s = 0.75 + 0.6 * Math.sqrt(res.weight[k]);
+    const g = el("g", { transform: `translate(${t[0]} ${sy(t[1])})` }, layers.options);
+    el("rect", { x: -s, y: -s, width: 2 * s, height: 2 * s, transform: "rotate(45)", fill: "#fff",
+                 "fill-opacity": 0.6, stroke: k === best ? "var(--ink)" : "var(--ink2)", "stroke-width": k === best ? 0.25 : 0.15 }, g);
+    const lab = el("text", { x: 0, y: -s - 0.9, "text-anchor": "middle", "font-size": 1.35, fill: "var(--ink)",
+                             "font-weight": k === best ? 700 : 400 }, layers.labels);
+    lab.setAttribute("transform", `translate(${t[0]} ${sy(t[1])})`);
+    lab.textContent = fmt(res.options[k]);
+    hover(g, () => optionTip(res, k));
+  });
+}
+
+function optionTip(res, k) {
+  return `<b>${M.option_names[k]}</b><br>value ${fmt(res.options[k])} pts · weight ${fmt(100 * res.weight[k], 0)}%` +
+         `<br>contest at release ${fmt(res.contest[k], 1)} ft · P(contested) ${fmt(res.pContested[k])}` +
+         `<br>P(lane gets through) ${fmt(res.pThrough[k])}`;
+}
+
+function updatePanel() {
+  const frozen = atMoment();
+  const vReal = M.value_actual, vGhost = M.value_ghost;
+  $("vReal").textContent = fmt(vReal, 3);
+  $("vGhost").textContent = fmt(vGhost, 3);
+  const tbody = document.querySelector("#options tbody");
+  tbody.innerHTML = "";
+  if (frozen) {
+    const res = evalAt(mine);
+    $("valueNow").innerHTML = `${fmt(res.value, 3)} <small>pts</small>`;
+    $("valueSub").textContent = "offence's best-option value against your defence";
+    $("vMine").textContent = fmt(res.value, 3);
+    const closed = vReal - vGhost > 1e-9 ? (vReal - res.value) / (vReal - vGhost) : 0;
+    $("closed").textContent = `${fmt(100 * closed, 0)}%`;
+    $("meterFill").style.width = `${Math.max(0, Math.min(1, closed)) * 100}%`;
+    const best = res.weight.indexOf(Math.max(...res.weight));
+    M.option_names.forEach((name, k) => {
+      const tr = document.createElement("tr");
+      if (k === best) tr.className = "best";
+      tr.innerHTML = `<td>${name}</td><td>${fmt(res.contest[k], 1)}</td><td>${fmt(res.pContested[k])}</td>` +
+        `<td>${fmt(res.pThrough[k])}</td><td>${fmt(res.options[k])}</td>` +
+        `<td><span class="wbar" style="width:${Math.round(40 * res.weight[k])}px"></span>${fmt(100 * res.weight[k], 0)}%</td>`;
+      tbody.appendChild(tr);
+    });
+    $("frameNote").textContent = "Frozen moment: drag the blue defenders. Hover the diamonds for each option.";
+  } else {
+    const v = M.timeline[idx];
+    $("valueNow").innerHTML = `${fmt(v, 3)} <small>pts</small>`;
+    $("valueSub").textContent = "value at the real positions in this frame";
+    $("vMine").textContent = "–"; $("closed").textContent = "–"; $("meterFill").style.width = "0";
+    $("frameNote").textContent = "Playing the tracking. Ghosts and dragging are available at the frozen moment (Go to moment).";
+  }
+  const fr = M.frames[idx];
+  const t = (fr.f - M.frame) / 25;
+  const clock = fr.clock;
+  $("clock").textContent = `${t >= 0 ? "+" : "−"}${Math.abs(t).toFixed(2)} s from moment · ` +
+    `${Math.floor(clock / 60)}:${String(Math.floor(clock % 60)).padStart(2, "0")}`;
+  $("scrub").value = idx;
+}
+
+// ---- timeline ----------------------------------------------------------------------
+const TW = 600, TH = 120, TL = 44, TR = 12, TT = 14, TB = 26;
+tl.setAttribute("viewBox", `0 0 ${TW} ${TH}`);
+function drawTimeline() {
+  clear(tl);
+  const vals = M.timeline.filter((v) => v != null).concat([M.value_ghost]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max(0.02, 0.1 * (hi - lo)); lo -= pad; hi += pad;
+  const n = M.frames.length;
+  const xs = (i) => TL + (TW - TL - TR) * (i / Math.max(1, n - 1));
+  const ys = (v) => TT + (TH - TT - TB) * (1 - (v - lo) / (hi - lo));
+  const ticks = niceTicks(lo, hi, 3);
+  for (const v of ticks) {
+    el("line", { x1: TL, x2: TW - TR, y1: ys(v), y2: ys(v), stroke: "var(--grid)" }, tl);
+    const t = el("text", { x: TL - 6, y: ys(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--ink2)" }, tl);
+    t.textContent = v.toFixed(2);
+  }
+  let d = "", pen = false;
+  M.timeline.forEach((v, i) => {
+    if (v == null) { pen = false; return; }
+    d += `${pen ? "L" : "M"} ${xs(i).toFixed(1)} ${ys(v).toFixed(1)} `; pen = true;
+  });
+  el("path", { d, fill: "none", stroke: "var(--real)", "stroke-width": 2, "stroke-linejoin": "round" }, tl);
+  const mi = momentIndex();
+  el("line", { x1: xs(mi), x2: xs(mi), y1: TT - 4, y2: TH - TB, stroke: "var(--ghost)", "stroke-dasharray": "3 3" }, tl);
+  el("circle", { cx: xs(mi), cy: ys(M.value_ghost), r: 4.5, fill: "var(--ghost)", stroke: "#fff", "stroke-width": 2 }, tl);
+  const ml = el("text", { x: xs(mi) + 6, y: TT + 2, "font-size": 11, fill: "var(--ink2)" }, tl);
+  ml.textContent = "moment · orange dot: ghosts";
+  const cap = el("text", { x: TL, y: TH - 6, "font-size": 11, fill: "var(--ink2)" }, tl);
+  cap.textContent = "Value at the real positions (pts), frame by frame · click to seek";
+  el("line", { x1: xs(idx), x2: xs(idx), y1: TT - 4, y2: TH - TB, stroke: "var(--ink)", "stroke-width": 1 }, tl);
+  const hit = el("rect", { x: TL, y: 0, width: TW - TL - TR, height: TH - TB, fill: "transparent" }, tl);
+  const toIdx = (e) => {
+    const pt = tl.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(tl.getScreenCTM().inverse());
+    return Math.max(0, Math.min(n - 1, Math.round(((p.x - TL) / (TW - TL - TR)) * (n - 1))));
+  };
+  hit.addEventListener("pointermove", (e) => {
+    const i = toIdx(e), v = M.timeline[i];
+    showTip(e, `${((M.frames[i].f - M.frame) / 25).toFixed(2)} s from moment<br>value ${fmt(v, 3)} pts`);
+  });
+  hit.addEventListener("pointerleave", hideTip);
+  hit.addEventListener("click", (e) => goTo(toIdx(e)));
+}
+function niceTicks(lo, hi, n) {
+  const step0 = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= step0);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v);
+  return out;
+}
+
+// ---- interaction -------------------------------------------------------------------
+function svgPoint(e) {
+  const pt = court.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(court.getScreenCTM().inverse());
+  return [p.x, -p.y];
+}
+function startDrag(e, i) {
+  e.preventDefault(); hideTip();
+  const move = (ev) => {
+    const [x, y] = svgPoint(ev), r = M.real[i];
+    let dx = x - r[0], dy = y - r[1];
+    const n = Math.hypot(dx, dy);
+    if (n > M.radius) { dx *= M.radius / n; dy *= M.radius / n; }
+    mine[i] = [Math.max(-C.half_length, Math.min(C.half_length, r[0] + dx)),
+               Math.max(-C.half_width, Math.min(C.half_width, r[1] + dy))];
+    render();
+  };
+  const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
+}
+function goTo(i) { idx = i; render(); }
+function stop() { playing = false; clearInterval(timer); $("play").textContent = "Play"; }
+$("play").addEventListener("click", () => {
+  if (playing) return stop();
+  if (idx >= M.frames.length - 1) idx = 0;
+  const mi = momentIndex(), startBefore = idx < mi;
+  playing = true; $("play").textContent = "Pause";
+  timer = setInterval(() => {
+    if (idx >= M.frames.length - 1) return stop();
+    idx++; render();
+    if (startBefore && idx === mi) stop();   // pause on the frozen moment
+  }, 80);
+});
+$("scrub").addEventListener("input", (e) => { stop(); goTo(+e.target.value); });
+$("toMoment").addEventListener("click", () => { stop(); goTo(momentIndex()); });
+$("reset").addEventListener("click", () => { mine = M.real.map((p) => p.slice()); goTo(momentIndex()); });
+$("snap").addEventListener("click", () => { mine = M.ghost.map((p) => p.slice()); goTo(momentIndex()); });
+showGhosts.addEventListener("change", render);
+showOptions.addEventListener("change", render);
+
+function load(k) {
+  stop();
+  M = DATA.moments[k];
+  mine = M.real.map((p) => p.slice());
+  $("scrub").max = M.frames.length - 1;
+  idx = momentIndex();
+  render();
+}
+const sel = $("moment");
+DATA.moments.forEach((m, k) => {
+  const o = document.createElement("option"); o.value = k; o.textContent = m.title; sel.appendChild(o);
+});
+sel.addEventListener("change", () => load(+sel.value));
+
+// ---- parity check: JavaScript port vs Python values ----------------------------------
+(function parity() {
+  let worst = 0;
+  for (const m of DATA.moments) {
+    worst = Math.max(worst,
+      Math.abs(evaluateObjective(m.prep, P, m.real).value - m.value_actual),
+      Math.abs(evaluateObjective(m.prep, P, m.ghost).value - m.value_ghost));
+  }
+  // Silent when it passes; a visible warning only if the port has drifted from Python.
+  console.info(`objective parity: max |Δ| ${worst.toExponential(1)} pts over ${DATA.moments.length} moments`);
+  if (worst >= 1e-4) {
+    const p = $("parity");
+    p.className = "fail";
+    p.textContent = `✗ JavaScript objective does NOT match Python (max |Δ| ${worst.toExponential(1)} pts): values here are unreliable`;
+  }
+})();
+load(0);
+</script>
+</body>
+</html>

@@ -50,6 +50,22 @@ Reading: the ghosts guard the two most valuable ACB shots (rim, corner three) mo
 - Picks: gap 0.101 = habit −0.006 (−0.009 to −0.004) + scheme 0.107.
 - So real defenders stand where ACB defenders normally stand. The gap is league norm vs model, not good vs bad teams: team habits range from −0.015 to +0.004 across drives and picks.
 
+**Pick coverages** (`outputs/ghost/picks/coverage*.csv`):
+- The gap barely depends on the coverage label: 0.099–0.105 across over 975, under 269, switch 213, show 595 and soft 643 (ice 13; blitz too rare).
+- What changes is who should move. The pick's second defender (the screener's defender, or the ball handler's original defender after a switch) is the biggest mover in 84% (soft) to 94% (switch) of moments. Mean share 0.05 vs 0.018 for the low man and 0.026 for other help.
+- The guess "the fix is always the low man" is not supported.
+
+**Tracking quality** (`quality.csv`): with every player's predError ≤ 2 ft (538 of 659 drives, 1,252 of 1,474 picks):
+- drive gap 0.115 (vs 0.116), pick gap 0.100 (vs 0.101), habit and scheme unchanged;
+- rule rates move by at most about 1 point.
+
+**Players** (`outputs/ghost/players.csv`, drives + picks, ≥ 30 off-ball moments, 142 players):
+- Raw shares rank roles: bigs, who guard screeners, sit at 0.044 vs 0.028 for help defenders.
+- Within role and moment kind, 20 of 142 players' CIs exclude zero, against about 7 expected by chance.
+- Weak evidence for individual differences; don't rank players.
+
+**Seeds:** [pending].
+
 ## Limits (say these out loud)
 
 - **The gap is not outcome-validated.** Per chance, corr(gap, xPts) is 0.00 (−0.10 to 0.09) on drives. With 10 games that test is underpowered: about 1,000 independent chances are needed for 80% power. Cross-fitted parameters were unstable once picks were added. The pieces are validated separately: value surface, contest model, closing model, and the help detector (lift 1.68 on kick-out receivers).

@@ -45,7 +45,7 @@ Picks show the same pattern, more strongly (weak-side help 46% → 20%).
 
 **Robustness.**
 - With every player's tracking error under 2 ft (82% of drives), the gap is 0.115 and rule rates move by about 1 point at most.
-- Random seeds: [TODO, reruns pending].
+- Two other random seeds give the same gap (0.116); per-moment gaps correlate at 0.997 or more and rule rates move by under 2 points.
 - Raw per-player shares mostly reflect role, since bigs guard screeners. Within role, 20 of 142 defenders differ from average, against about 7 expected by chance, so we don't rank players.
 
 ## What it means

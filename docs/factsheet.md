@@ -64,7 +64,11 @@ Reading: the ghosts guard the two most valuable ACB shots (rim, corner three) mo
 - Within role and moment kind, 20 of 142 players' CIs exclude zero, against about 7 expected by chance.
 - Weak evidence for individual differences; don't rank players.
 
-**Seeds:** [pending].
+**Seeds** (`outputs/ghost/seeds.csv`, drive batch re-run with optimiser seeds 1 and 2 vs seed 0):
+- gap 0.116 (0.113–0.119) for all three;
+- per-moment gap correlation with seed 0: 0.997 and 0.998;
+- ghosts move a median of 0.01 ft between seeds, but only about 81% land within 3 ft (the objective is flat in places);
+- ghost rule rates move by under 2 points (largest: strong-corner stay 85.1% → 83.5%).
 
 ## Limits (say these out loud)
 

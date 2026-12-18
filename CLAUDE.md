@@ -70,6 +70,7 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - `src/acb/figures.py`, `scripts/make_figures.py`: the two README figures (one drive, real vs ghost; when-to-help curves) from saved outputs → `docs/figures/`.
 - `scripts/run_all.py`: every step in order (ghost batches, validation, rules, help curves, baseline, figures); skips steps whose output exists, `--list`, `--only`, `--force`, `--jobs`.
 - `src/acb/breakdown.py`, `scripts/breakdowns.py`: pick coverages and defender roles, role-adjusted per-player shares, tracking-quality filter → `outputs/ghost/picks/coverage*.csv`, `outputs/ghost/players.csv`, `outputs/ghost/<tag>/quality.csv`.
+- `src/acb/viewer.py`, `src/acb/viewer_assets/` (`template.html`, `objective.js`), `scripts/export_viewer.py`: standalone what-if viewer → `outputs/viewer/index.html` (gitignored: it embeds tracking). Only the objective's `_evaluate` is ported to JS; `_prepare` is precomputed in Python. Parity is checked in the page on load and in `tests/test_viewer.py` (needs `mini-racer`, not a project dependency; skipped without it).
 - `docs/factsheet.md`: every headline number with its CI, for the README and the video.
 - `docs/README_draft.md`: full README draft for Spiros to rewrite in his own words (figure paths assume it sits at the repo root).
 

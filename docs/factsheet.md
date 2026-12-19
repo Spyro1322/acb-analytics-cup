@@ -72,7 +72,7 @@ Reading: the ghosts guard the two most valuable ACB shots (rim, corner three) mo
 
 ## Limits (say these out loud)
 
-- **The gap is not outcome-validated.** Per chance, corr(gap, xPts) is 0.00 (−0.10 to 0.09) on drives. With 10 games that test is underpowered: about 1,000 independent chances are needed for 80% power. Cross-fitted parameters were unstable once picks were added. The pieces are validated separately: value surface, contest model, closing model, and the help detector (lift 1.68 on kick-out receivers).
+- **The gap is not outcome-validated.** Per chance over drives and picks (fixed parameters, `outputs/ghost/validation/`), corr(gap, xPts) is −0.02 (−0.09 to 0.05) and corr(gap, points) −0.01 (−0.05 to 0.04); the actual value does track xPts (0.10, 0.04 to 0.14). Drives alone gave 0.00 (−0.10 to 0.09). With 10 games that test is underpowered: about 1,000 independent chances are needed for 80% power. Cross-fitted parameters were unstable once picks were added. The pieces are validated separately: value surface, contest model, closing model, and the help detector (lift 1.68 on kick-out receivers).
 - **The weak-side result depends on an assumption:** it comes from the drive-lane term plus ACB shot values, and with the term off it disappears.
 - **"Shooter" means a man behind the arc.** No 3P% is used, since only SkillCorner data is allowed.
 - **The typical defender is per player and averaged,** so it cannot express coordinated rotations (typical rim protection 68% vs real 76% on drives).

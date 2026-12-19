@@ -90,7 +90,8 @@ docs/            # decisions log, notes; README figures in docs/figures/
 - Done (17 Dec): pick batch (`outputs/ghost/picks/`): 1,474 moments, mean gap 0.101 (median 0.098).
 - Done (18 Dec): rule checks and baseline on picks: same pattern as drives, stronger (weak-side help 46% → 20%, rim protected 85% → 98%); gap 0.101 = habit −0.006 + scheme 0.107. README figures (`make_figures.py`), `run_all.py`, README status section removed, `docs/factsheet.md`.
 - Done (18 Dec): breakdowns. Coverage changes who should move (the pick's second defender, 84–94%), not the gap (0.099–0.105); the quality filter changes nothing; per-player shares are mostly role (20/142 differ within role, ~7 by chance). README draft in `docs/README_draft.md`.
-- Next: full `run_all.py` from a clean clone (running); seed robustness; what-if web viewer; Spiros rewrites the README and records the video; submit by 19 Dec.
+- Done (18–19 Dec): what-if viewer (local only), video script, shot list, cards, final README. Seeds 1 and 2: same gap (0.116), per-moment corr ≥ 0.997, rules within 2 points. Clean clone `run_all.py` reproduces every output bit-identically; drives + picks validation corr(gap, xPts) −0.02 (−0.09 to 0.05).
+- Next: Spiros reads the README, records the video, submits by 19 Dec.
 - README: Claude writes the full README from `docs/README_draft.md` once all results are in (Spiros, 18 Dec); Spiros reads it before submitting and records the video from it, so the two match (rule 6).
 
 ## Data gotchas found so far

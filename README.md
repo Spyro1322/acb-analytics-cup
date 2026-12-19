@@ -59,7 +59,7 @@ For analysts, a learned norm plus an optimiser separates "out of position" from 
 
 ## Limitations
 
-- **The gap is a model counterfactual, not a validated cost.** With 10 games, the per-chance link to outcomes is underpowered: corr with xPts 0.00 (−0.10 to 0.09). Instead, the components are validated: value surface, contest model, closeout model, and a help detector (lift 1.68 on kick-out receivers).
+- **The gap is a model counterfactual, not a validated cost.** With 10 games, the per-chance link to outcomes is underpowered: over drives and picks, corr with xPts is −0.02 (−0.09 to 0.05). Instead, the components are validated: value surface, contest model, closeout model, and a help detector (lift 1.68 on kick-out receivers).
 - **The weak-side result rests on the driving-lane assumption.** It disappears with that term off.
 - **"Shooter" means a man behind the arc.** No 3P% is used, since only SkillCorner data is allowed.
 - **The typical defender is per player,** so it cannot express coordinated rotations.
